@@ -34,24 +34,27 @@ Toàn bộ các thuật toán cốt lõi đều được bảo toàn 100% và c�
    - Sử dụng mã vùng 4-bit (`TOP`, `BOTTOM`, `RIGHT`, `LEFT`) để cắt các vạch kẻ đường, đảm bảo không bị tràn ra ngoài khung radar.
 
 ### B. Nhóm Thuật Toán Mô Hình Hóa 3D & Biến Đổi Hình Học (Module 2 - `algo_3d_geometry`)
-1. **Tính Vector Pháp Tuyến (Normal Vectors Calculation)**:
+1. **Ma trận Biến đổi 4×4 tự cài đặt (`Matrix4x4`, column-major)**:
+   - Tự xây dựng cấu trúc `Matrix4x4`, phép nhân ma trận `operator*`, `transformPoint` và các hàm tạo ma trận Affine (`matTranslate`, `matScale`, `matRotateX/Y/Z`), ma trận Camera (`matLookAt`) và phép chiếu (`matPerspective`, `matOrtho2D`), nạp vào OpenGL qua `loadMatrixGL` (`glLoadMatrixf`) và `multMatrixGL` (`glMultMatrixf`).
+   - Thay thế toàn bộ `glTranslatef`, `glRotatef`, `glScalef`, `gluLookAt`, `gluPerspective`, `gluOrtho2D` trong dự án.
+2. **Tính Vector Pháp Tuyến (Normal Vectors Calculation)**:
    - Tự động tính pháp tuyến mặt tam giác bằng tích có hướng: $\vec{N} = \text{Normalize}((\vec{V}_1 - \vec{V}_0) \times (\vec{V}_2 - \vec{V}_0))$.
    - Đảm bảo quy ước đỉnh ngược chiều kim đồng hồ (**CCW**) nhìn từ bên ngoài.
-2. **Siêu Xe Thể Thao Người Chơi (Supercar)**:
+3. **Siêu Xe Thể Thao Người Chơi (Supercar)**:
    - Dựng từ khối hộp, chóp vát, cánh gió thể thao kép, gương chiếu hậu 2 bên, cản trước carbon.
    - Buồng lái panoramic bằng kính cong bán trong suốt (`GL_BLEND`).
    - Cụm 4 ống xả thể thao mạ chrome phát khói khi tăng tốc.
    - Mâm xe đúc hợp kim thể thao kèm cùm phanh đĩa (Brake Caliper màu đỏ) nổi bật bên trong.
    - Bánh xe tự quay quanh trục theo vận tốc di chuyển: $\theta = \frac{d}{R} \cdot \frac{180^\circ}{\pi}$.
    - Thân xe nghiêng quanh trục $Z$ khi đánh lái chuyển làn.
-3. **4 Chủng Loại Phương Tiện Giao Thông Cản Đường Thực Tế**:
+4. **4 Chủng Loại Phương Tiện Giao Thông Cản Đường Thực Tế**:
    - 🚛 **Xe tải Container khổng lồ (Semi-Trailer Truck)**: Thùng dài $8.2\text{m}$, gân dập nổi, 8 bánh xe hạng nặng, 2 ống xả đứng mạ chrome, chạy chậm.
    - 🚌 **Xe buýt thành phố (City Transit Bus)**: Dáng dài $6.8\text{m}$, dải kính hành khách xanh trong suốt, biển hiệu tuyến đường phát sáng.
    - 🛻 **Xe bán tải địa hình (Pickup Truck / SUV)**: Gầm cao $1.6\text{m}$, cản trước chống va đập (bull bar), thùng chở hàng có khung giằng thể thao (roll bar).
    - 🚗 **Xe Sedan / Taxi đô thị**: Dáng xe thanh thoát, màu sắc rực rỡ, có biển hiệu Taxi trên nóc.
-4. **Chia lưới mặt đường (Subdivided Grid) & Đèn pha Spotlight**:
+5. **Chia lưới mặt đường (Subdivided Grid) & Đèn pha Spotlight**:
    - Mặt đường chia lưới nhỏ ($1.0\text{m} \times 1.8\text{m}$) để đèn pha ô tô dạng nón (`GL_LIGHT1`) tạo ra vệt sáng elip loang tròn mượt mà trên nền nhựa đường trong chế độ Gouraud Shading.
-5. **Đổ bóng gầm xe (Planar Shadows)**:
+6. **Đổ bóng gầm xe (Planar Shadows)**:
    - Đa giác đen bán trong suốt nằm sát mặt đường ($Y = 0.015\text{m}$) dưới gầm tất cả các xe, tạo cảm giác xe bám chặt mặt đường.
 
 ### C. Nhóm Thuật Toán Khử Mặt Khuất, Tô Bóng & Chiếu Sáng (Module 3 - `algo_shading_culling`)

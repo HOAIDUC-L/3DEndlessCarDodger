@@ -314,7 +314,7 @@ void renderParticles() {
         glColor4f(0.85f, 0.85f, 0.88f, p.alpha);
 
         glPushMatrix();
-        glTranslatef(p.x, p.y, p.z);
+        multMatrixGL(matTranslate(p.x, p.y, p.z));
         float r = p.size;
         glBegin(GL_TRIANGLE_FAN);
         glVertex3f(0.0f, 0.0f, 0.0f);
@@ -334,27 +334,28 @@ void renderParticles() {
 // ============================================================================
 void setupCamera() {
     glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
 
+    Matrix4x4 viewMat;
     if (currentCamera == CAM_THIRD_PERSON) {
-        gluLookAt(
-            playerX * 0.65f, 4.2f, playerZ + 7.5f,
-            playerX * 0.9f,  1.2f, playerZ - 12.0f,
-            0.0f, 1.0f, 0.0f
+        viewMat = matLookAt(
+            Vector3(playerX * 0.65f, 4.2f, playerZ + 7.5f),
+            Vector3(playerX * 0.9f,  1.2f, playerZ - 12.0f),
+            Vector3(0.0f, 1.0f, 0.0f)
         );
     } else if (currentCamera == CAM_TOP_DOWN) {
-        gluLookAt(
-            0.0f, 32.0f, playerZ + 2.0f,
-            0.0f,  0.0f, playerZ - 22.0f,
-            0.0f,  1.0f, 0.0f
+        viewMat = matLookAt(
+            Vector3(0.0f, 32.0f, playerZ + 2.0f),
+            Vector3(0.0f,  0.0f, playerZ - 22.0f),
+            Vector3(0.0f,  1.0f, 0.0f)
         );
     } else { // CAM_FIRST_PERSON
-        gluLookAt(
-            playerX, 1.15f, playerZ - 0.6f,
-            playerX, 1.0f,  playerZ - 30.0f,
-            0.0f,    1.0f,  0.0f
+        viewMat = matLookAt(
+            Vector3(playerX, 1.15f, playerZ - 0.6f),
+            Vector3(playerX, 1.0f,  playerZ - 30.0f),
+            Vector3(0.0f,    1.0f,  0.0f)
         );
     }
+    loadMatrixGL(viewMat);
 }
 
 // ============================================================================
@@ -375,17 +376,18 @@ void drawHUD() {
     glDisable(GL_FOG);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
+    int winW = glutGet(GLUT_WINDOW_WIDTH);
+    int winH = glutGet(GLUT_WINDOW_HEIGHT);
+    if (winW <= 0) winW = WINDOW_WIDTH;
+    if (winH <= 0) winH = WINDOW_HEIGHT;
+
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
-    glLoadIdentity();
-    gluOrtho2D(0, glutGet(GLUT_WINDOW_WIDTH), 0, glutGet(GLUT_WINDOW_HEIGHT));
+    loadMatrixGL(matOrtho2D(0.0f, (float)winW, 0.0f, (float)winH));
 
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
-    glLoadIdentity();
-
-    int winW = glutGet(GLUT_WINDOW_WIDTH);
-    int winH = glutGet(GLUT_WINDOW_HEIGHT);
+    loadMatrixGL(Matrix4x4::identity());
 
     // 1. Khung mờ thông số trò chơi góc trên bên trái
     glColor4f(0.04f, 0.06f, 0.10f, 0.78f);
@@ -766,8 +768,7 @@ void reshape(int width, int height) {
     glViewport(0, 0, width, height);
 
     glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    gluPerspective(60.0, aspect, 0.5, 300.0);
+    loadMatrixGL(matPerspective(60.0f, aspect, 0.5f, 300.0f));
 
     glMatrixMode(GL_MODELVIEW);
 }

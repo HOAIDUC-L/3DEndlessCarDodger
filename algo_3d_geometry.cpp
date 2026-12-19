@@ -18,6 +18,10 @@
 // ============================================================================
 // 1. CÁC PHÉP TOÁN VECTOR & TÍNH TOÁN VECTOR PHÁP TUYẾN
 // ============================================================================
+float dotProduct(const Vector3& a, const Vector3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
 Vector3 crossProduct(const Vector3& a, const Vector3& b) {
     return Vector3(
         a.y * b.z - a.z * b.y,
@@ -38,6 +42,142 @@ Vector3 calcNormal(const Vector3& v0, const Vector3& v1, const Vector3& v2) {
     Vector3 edge1 = v1 - v0;
     Vector3 edge2 = v2 - v0;
     return normalize(crossProduct(edge1, edge2));
+}
+
+// ============================================================================
+// 1b. CÀI ĐẶT MA TRẬN BIẾN ĐỔI 4x4 TỰ CÀI ĐẶT (COLUMN-MAJOR CHO OPENGL)
+// ============================================================================
+Matrix4x4::Matrix4x4() {
+    for (int i = 0; i < 16; ++i) {
+        m[i] = 0.0f;
+    }
+}
+
+Matrix4x4 Matrix4x4::identity() {
+    Matrix4x4 res;
+    res.at(0, 0) = 1.0f;
+    res.at(1, 1) = 1.0f;
+    res.at(2, 2) = 1.0f;
+    res.at(3, 3) = 1.0f;
+    return res;
+}
+
+Matrix4x4 Matrix4x4::operator*(const Matrix4x4& rhs) const {
+    Matrix4x4 res;
+    for (int row = 0; row < 4; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            float sum = 0.0f;
+            for (int k = 0; k < 4; ++k) {
+                sum += at(row, k) * rhs.at(k, col);
+            }
+            res.at(row, col) = sum;
+        }
+    }
+    return res;
+}
+
+Vector3 Matrix4x4::transformPoint(const Vector3& p) const {
+    float x = at(0, 0) * p.x + at(0, 1) * p.y + at(0, 2) * p.z + at(0, 3);
+    float y = at(1, 0) * p.x + at(1, 1) * p.y + at(1, 2) * p.z + at(1, 3);
+    float z = at(2, 0) * p.x + at(2, 1) * p.y + at(2, 2) * p.z + at(2, 3);
+    float w = at(3, 0) * p.x + at(3, 1) * p.y + at(3, 2) * p.z + at(3, 3);
+    if (std::fabs(w) > 1e-6f) {
+        return Vector3(x / w, y / w, z / w);
+    }
+    return Vector3(x, y, z);
+}
+
+Matrix4x4 matTranslate(float tx, float ty, float tz) {
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 3) = tx;
+    res.at(1, 3) = ty;
+    res.at(2, 3) = tz;
+    return res;
+}
+
+Matrix4x4 matScale(float sx, float sy, float sz) {
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 0) = sx;
+    res.at(1, 1) = sy;
+    res.at(2, 2) = sz;
+    return res;
+}
+
+Matrix4x4 matRotateX(float angleDeg) {
+    float rad = angleDeg * (float)M_PI / 180.0f;
+    float c = std::cos(rad);
+    float s = std::sin(rad);
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(1, 1) = c;
+    res.at(1, 2) = -s;
+    res.at(2, 1) = s;
+    res.at(2, 2) = c;
+    return res;
+}
+
+Matrix4x4 matRotateY(float angleDeg) {
+    float rad = angleDeg * (float)M_PI / 180.0f;
+    float c = std::cos(rad);
+    float s = std::sin(rad);
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 0) = c;
+    res.at(0, 2) = s;
+    res.at(2, 0) = -s;
+    res.at(2, 2) = c;
+    return res;
+}
+
+Matrix4x4 matRotateZ(float angleDeg) {
+    float rad = angleDeg * (float)M_PI / 180.0f;
+    float c = std::cos(rad);
+    float s = std::sin(rad);
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 0) = c;
+    res.at(0, 1) = -s;
+    res.at(1, 0) = s;
+    res.at(1, 1) = c;
+    return res;
+}
+
+Matrix4x4 matLookAt(const Vector3& eye, const Vector3& center, const Vector3& up) {
+    Vector3 f = normalize(center - eye);
+    Vector3 s = normalize(crossProduct(f, normalize(up)));
+    Vector3 u = crossProduct(s, f);
+
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 0) = s.x;  res.at(0, 1) = s.y;  res.at(0, 2) = s.z;  res.at(0, 3) = -dotProduct(s, eye);
+    res.at(1, 0) = u.x;  res.at(1, 1) = u.y;  res.at(1, 2) = u.z;  res.at(1, 3) = -dotProduct(u, eye);
+    res.at(2, 0) = -f.x; res.at(2, 1) = -f.y; res.at(2, 2) = -f.z; res.at(2, 3) = dotProduct(f, eye);
+    return res;
+}
+
+Matrix4x4 matPerspective(float fovyDeg, float aspect, float zNear, float zFar) {
+    float f = 1.0f / std::tan((fovyDeg * (float)M_PI / 180.0f) * 0.5f);
+    Matrix4x4 res;
+    res.at(0, 0) = f / aspect;
+    res.at(1, 1) = f;
+    res.at(2, 2) = (zFar + zNear) / (zNear - zFar);
+    res.at(2, 3) = (2.0f * zFar * zNear) / (zNear - zFar);
+    res.at(3, 2) = -1.0f;
+    return res;
+}
+
+Matrix4x4 matOrtho2D(float left, float right, float bottom, float top) {
+    Matrix4x4 res = Matrix4x4::identity();
+    res.at(0, 0) = 2.0f / (right - left);
+    res.at(1, 1) = 2.0f / (top - bottom);
+    res.at(2, 2) = -1.0f;
+    res.at(0, 3) = -(right + left) / (right - left);
+    res.at(1, 3) = -(top + bottom) / (top - bottom);
+    return res;
+}
+
+void loadMatrixGL(const Matrix4x4& mat) {
+    glLoadMatrixf(mat.m);
+}
+
+void multMatrixGL(const Matrix4x4& mat) {
+    glMultMatrixf(mat.m);
 }
 
 // ============================================================================
@@ -268,35 +408,28 @@ void drawVehicleShadow(float x, float z, float width, float length) {
 void drawSportsWheel(float radius, float width, float rotationAngle, bool isLeft) {
     glPushMatrix();
 
-    // 1. Định hướng trục bánh xe theo trục X của thế giới
-    if (isLeft) {
-        glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
-    } else {
-        glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
-    }
-
-    // 2. Căn giữa hình trụ bánh xe đối xứng qua tâm:
-    // Cylinder vẽ từ Y = 0 đến Y = width, nên ta lùi lại -width/2 để bánh xe
-    // nằm cân đối từ -width/2 (mặt trong) đến +width/2 (mặt ngoài)
-    glTranslatef(0.0f, -width * 0.5f, 0.0f);
+    // 1. Định hướng trục bánh xe theo trục X của thế giới & 2. Căn giữa hình trụ bánh xe
+    // Nhân gộp ma trận quay quanh trục Z (±90 độ) với ma trận tịnh tiến -width/2 dọc trục Y
+    Matrix4x4 wheelAlign = matRotateZ(isLeft ? 90.0f : -90.0f) * matTranslate(0.0f, -width * 0.5f, 0.0f);
+    multMatrixGL(wheelAlign);
 
     // 3. Đĩa phanh kim loại & Cùm phanh đĩa (Brake Caliper) màu đỏ
     // Nằm ở phía trong mâm xe, không quay theo bánh xe
     applyMaterial(0.72f, 0.74f, 0.78f, 64.0f, 0.6f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.02f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.02f, 0.0f));
     drawCylinder(radius * 0.70f, 0.02f, 14);
     glPopMatrix();
 
     applyMaterial(0.95f, 0.08f, 0.08f, 32.0f);
     glPushMatrix();
-    glTranslatef(radius * 0.52f, 0.01f, 0.0f);
+    multMatrixGL(matTranslate(radius * 0.52f, 0.01f, 0.0f));
     drawCuboid(radius * 0.35f, 0.05f, radius * 0.35f);
     glPopMatrix();
 
     // 4. [BIẾN ĐỔI HÌNH HỌC]: Bánh xe và mâm xoay quanh trục theo tốc độ lăn
     float rollRot = isLeft ? -rotationAngle : rotationAngle;
-    glRotatef(rollRot, 0.0f, 1.0f, 0.0f);
+    multMatrixGL(matRotateY(rollRot));
 
     // 5. Lốp cao su thể thao đen (trải đều từ Y = 0 đến Y = width)
     applyMaterial(0.10f, 0.10f, 0.12f, 16.0f, 0.15f);
@@ -305,13 +438,13 @@ void drawSportsWheel(float radius, float width, float rotationAngle, bool isLeft
     // 6. Mâm đúc hợp kim sáng bóng ở mặt ngoài xe (Y = width)
     applyMaterial(0.88f, 0.90f, 0.94f, 96.0f, 0.85f);
     glPushMatrix();
-    glTranslatef(0.0f, width + 0.005f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, width + 0.005f, 0.0f));
     drawCylinder(radius * 0.72f, 0.01f, 14);
     glPopMatrix();
 
     // Mâm trong (Y = -0.01f)
     glPushMatrix();
-    glTranslatef(0.0f, -0.01f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, -0.01f, 0.0f));
     drawCylinder(radius * 0.72f, 0.01f, 14);
     glPopMatrix();
 
@@ -319,8 +452,7 @@ void drawSportsWheel(float radius, float width, float rotationAngle, bool isLeft
     applyMaterial(0.25f, 0.28f, 0.32f, 48.0f);
     for (int s = 0; s < 5; ++s) {
         glPushMatrix();
-        glRotatef(s * 72.0f, 0.0f, 1.0f, 0.0f);
-        glTranslatef(0.0f, width + 0.01f, 0.0f);
+        multMatrixGL(matRotateY(s * 72.0f) * matTranslate(0.0f, width + 0.01f, 0.0f));
         drawCuboid(radius * 1.15f, 0.01f, radius * 0.14f);
         glPopMatrix();
     }
@@ -336,34 +468,34 @@ void drawSuperCar(float x, float z, float rollAngle, float wheelAngle, bool isNi
     drawVehicleShadow(x, z, 2.3f, 4.6f);
 
     glPushMatrix();
-    glTranslatef(x, 0.0f, z);
-    glRotatef(-rollAngle, 0.0f, 0.0f, 1.0f);
+    Matrix4x4 carTransform = matTranslate(x, 0.0f, z) * matRotateZ(-rollAngle);
+    multMatrixGL(carTransform);
 
     // 1. Gầm và Thân xe chính: Màu đỏ thể thao Italian Racing Red rực rỡ
     applyMaterial(0.95f, 0.08f, 0.10f, 80.0f, 0.8f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.22f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.22f, 0.0f));
     drawCuboid(1.85f, 0.40f, 4.1f);
     glPopMatrix();
 
     // 2. Cản trước khí động học với Lip carbon đen bóng
     applyMaterial(0.06f, 0.06f, 0.08f, 32.0f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.12f, -2.15f);
+    multMatrixGL(matTranslate(0.0f, 0.12f, -2.15f));
     drawCuboid(1.95f, 0.12f, 0.45f);
     glPopMatrix();
 
     // Mũi xe vuốt thấp thể thao
     applyMaterial(0.90f, 0.06f, 0.08f, 80.0f, 0.8f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.22f, -1.85f);
+    multMatrixGL(matTranslate(0.0f, 0.22f, -1.85f));
     drawCuboid(1.72f, 0.26f, 0.85f);
     glPopMatrix();
 
     // Hốc gió làm mát trên nắp capo
     applyMaterial(0.12f, 0.12f, 0.14f, 48.0f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.38f, -1.45f);
+    multMatrixGL(matTranslate(0.0f, 0.38f, -1.45f));
     drawCuboid(0.85f, 0.04f, 0.55f);
     glPopMatrix();
 
@@ -371,7 +503,7 @@ void drawSuperCar(float x, float z, float rollAngle, float wheelAngle, bool isNi
     // Nẹp trụ A và trụ C màu đen bóng
     applyMaterial(0.12f, 0.12f, 0.15f, 96.0f, 0.9f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.62f, 0.15f);
+    multMatrixGL(matTranslate(0.0f, 0.62f, 0.15f));
     drawCuboid(1.38f, 0.48f, 2.1f);
     glPopMatrix();
 
@@ -387,45 +519,43 @@ void drawSuperCar(float x, float z, float rollAngle, float wheelAngle, bool isNi
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 128.0f);
 
     glPushMatrix();
-    glTranslatef(0.0f, 0.62f, -0.95f);
-    glRotatef(28.0f, 1.0f, 0.0f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.62f, -0.95f) * matRotateX(28.0f));
     drawCuboid(1.34f, 0.46f, 0.08f);
     glPopMatrix();
 
     // Kính chắn gió sau vuốt thoải
     glPushMatrix();
-    glTranslatef(0.0f, 0.62f, 1.25f);
-    glRotatef(-28.0f, 1.0f, 0.0f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.62f, 1.25f) * matRotateX(-28.0f));
     drawCuboid(1.34f, 0.46f, 0.08f);
     glPopMatrix();
     glPopAttrib();
 
     // 4. Gương chiếu hậu 2 bên (Side Mirrors)
     applyMaterial(0.88f, 0.05f, 0.08f, 64.0f);
-    glPushMatrix(); glTranslatef(-1.02f, 0.62f, -0.65f); drawCuboid(0.26f, 0.12f, 0.16f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.02f, 0.62f, -0.65f); drawCuboid(0.26f, 0.12f, 0.16f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.02f, 0.62f, -0.65f)); drawCuboid(0.26f, 0.12f, 0.16f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.02f, 0.62f, -0.65f)); drawCuboid(0.26f, 0.12f, 0.16f); glPopMatrix();
     // Mặt kính gương phản quang
     applyMaterial(0.95f, 0.95f, 0.98f, 128.0f, 1.0f);
-    glPushMatrix(); glTranslatef(-1.02f, 0.62f, -0.56f); drawCuboid(0.24f, 0.10f, 0.02f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.02f, 0.62f, -0.56f); drawCuboid(0.24f, 0.10f, 0.02f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.02f, 0.62f, -0.56f)); drawCuboid(0.24f, 0.10f, 0.02f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.02f, 0.62f, -0.56f)); drawCuboid(0.24f, 0.10f, 0.02f); glPopMatrix();
 
     // 5. Cánh gió thể thao GT kép phía sau (Dual Wing Spoiler)
     applyMaterial(0.08f, 0.08f, 0.10f, 48.0f);
-    glPushMatrix(); glTranslatef(-0.65f, 0.62f, 1.85f); drawCuboid(0.08f, 0.42f, 0.12f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.65f, 0.62f, 1.85f); drawCuboid(0.08f, 0.42f, 0.12f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.65f, 0.62f, 1.85f)); drawCuboid(0.08f, 0.42f, 0.12f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.65f, 0.62f, 1.85f)); drawCuboid(0.08f, 0.42f, 0.12f); glPopMatrix();
     applyMaterial(0.95f, 0.08f, 0.10f, 80.0f, 0.8f);
-    glPushMatrix(); glTranslatef(0.0f, 1.04f, 1.85f); drawCuboid(2.05f, 0.08f, 0.45f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, 1.04f, 1.85f)); drawCuboid(2.05f, 0.08f, 0.45f); glPopMatrix();
     // Cánh lướt gió phụ bên dưới
     applyMaterial(0.08f, 0.08f, 0.10f, 32.0f);
-    glPushMatrix(); glTranslatef(0.0f, 0.85f, 1.85f); drawCuboid(1.65f, 0.05f, 0.30f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, 0.85f, 1.85f)); drawCuboid(1.65f, 0.05f, 0.30f); glPopMatrix();
 
     // 6. Cụm 4 ống xả thể thao mạ Chrome phía sau (Quad Exhausts)
     applyMaterial(0.85f, 0.88f, 0.92f, 96.0f, 0.9f);
     float exY = 0.20f, exZ = 2.06f;
-    glPushMatrix(); glTranslatef(-0.62f, exY, exZ); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
-    glPushMatrix(); glTranslatef(-0.46f, exY, exZ); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.46f, exY, exZ); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.62f, exY, exZ); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.62f, exY, exZ)); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.46f, exY, exZ)); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.46f, exY, exZ)); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.62f, exY, exZ)); drawCylinder(0.07f, 0.18f, 10); glPopMatrix();
 
     // 7. Cụm đèn pha trước công nghệ LED Daylight
     if (isNight) {
@@ -433,22 +563,22 @@ void drawSuperCar(float x, float z, float rollAngle, float wheelAngle, bool isNi
     } else {
         applyMaterial(0.95f, 0.95f, 0.85f, 64.0f, 0.8f);
     }
-    glPushMatrix(); glTranslatef(-0.68f, 0.32f, -2.06f); drawCuboid(0.38f, 0.14f, 0.10f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.68f, 0.32f, -2.06f); drawCuboid(0.38f, 0.14f, 0.10f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.68f, 0.32f, -2.06f)); drawCuboid(0.38f, 0.14f, 0.10f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.68f, 0.32f, -2.06f)); drawCuboid(0.38f, 0.14f, 0.10f); glPopMatrix();
 
     // Dải đèn hậu LED Neon đỏ rực suốt chiều ngang đuôi xe
     applyEmissiveMaterial(0.98f, 0.05f, 0.05f, isNight ? 1.0f : 0.45f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.42f, 2.06f);
+    multMatrixGL(matTranslate(0.0f, 0.42f, 2.06f));
     drawCuboid(1.76f, 0.12f, 0.08f);
     glPopMatrix();
 
     // 8. Bốn bánh xe thể thao hợp kim cao cấp
     float wR = 0.36f, wW = 0.28f, wY = 0.36f;
-    glPushMatrix(); glTranslatef(-0.95f, wY, -1.25f); drawSportsWheel(wR, wW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.95f, wY, -1.25f); drawSportsWheel(wR, wW, wheelAngle, false); glPopMatrix();
-    glPushMatrix(); glTranslatef(-0.95f, wY,  1.25f); drawSportsWheel(wR, wW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.95f, wY,  1.25f); drawSportsWheel(wR, wW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.95f, wY, -1.25f)); drawSportsWheel(wR, wW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.95f, wY, -1.25f)); drawSportsWheel(wR, wW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.95f, wY,  1.25f)); drawSportsWheel(wR, wW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.95f, wY,  1.25f)); drawSportsWheel(wR, wW, wheelAngle, false); glPopMatrix();
 
     glPopMatrix();
 }
@@ -465,12 +595,12 @@ void drawSemiTruck(float x, float y, float z, float r, float g, float b, float w
     drawVehicleShadow(x, z, 2.6f, 8.6f);
 
     glPushMatrix();
-    glTranslatef(x, y, z);
+    multMatrixGL(matTranslate(x, y, z));
 
     // 1. Thùng Container phía sau (Màu riêng biệt hoặc xám bạc)
     applyMaterial(r, g, b, 24.0f, 0.2f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.45f, 0.8f);
+    multMatrixGL(matTranslate(0.0f, 0.45f, 0.8f));
     drawCuboid(2.25f, 2.35f, 5.6f);
     glPopMatrix();
 
@@ -478,7 +608,7 @@ void drawSemiTruck(float x, float y, float z, float r, float g, float b, float w
     applyMaterial(r * 0.85f, g * 0.85f, b * 0.85f, 32.0f);
     for (float cz = -1.6f; cz <= 3.2f; cz += 0.8f) {
         glPushMatrix();
-        glTranslatef(0.0f, 0.45f, cz);
+        multMatrixGL(matTranslate(0.0f, 0.45f, cz));
         drawCuboid(2.28f, 2.36f, 0.12f);
         glPopMatrix();
     }
@@ -486,54 +616,54 @@ void drawSemiTruck(float x, float y, float z, float r, float g, float b, float w
     // Cửa sau Container với thanh khóa mạ kẽm
     applyMaterial(0.2f, 0.2f, 0.2f, 16.0f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.45f, 3.61f);
+    multMatrixGL(matTranslate(0.0f, 0.45f, 3.61f));
     drawCuboid(2.15f, 2.25f, 0.05f);
     glPopMatrix();
 
     // 2. Đầu kéo xe tải phía trước (Tractor Cab)
     applyMaterial(0.15f, 0.35f, 0.75f, 64.0f, 0.6f); // Xanh dương hoặc đỏ
     glPushMatrix();
-    glTranslatef(0.0f, 0.40f, -2.8f);
+    multMatrixGL(matTranslate(0.0f, 0.40f, -2.8f));
     drawCuboid(2.2f, 2.0f, 2.4f);
     glPopMatrix();
 
     // Lưới tản nhiệt mạ Chrome khổng lồ ở đầu xe
     applyMaterial(0.85f, 0.88f, 0.92f, 96.0f, 0.9f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.35f, -4.01f);
+    multMatrixGL(matTranslate(0.0f, 0.35f, -4.01f));
     drawCuboid(1.7f, 1.1f, 0.12f);
     glPopMatrix();
 
     // Kính chắn gió đầu kéo
     applyMaterial(0.18f, 0.35f, 0.55f, 96.0f, 0.9f);
     glPushMatrix();
-    glTranslatef(0.0f, 1.45f, -3.4f);
+    multMatrixGL(matTranslate(0.0f, 1.45f, -3.4f));
     drawCuboid(1.95f, 0.75f, 0.85f);
     glPopMatrix();
 
     // 2 Ống xả đứng mạ Chrome cao vút 2 bên đầu kéo
     applyMaterial(0.85f, 0.88f, 0.92f, 96.0f, 0.9f);
-    glPushMatrix(); glTranslatef(-1.15f, 1.2f, -1.8f); drawCylinder(0.08f, 1.9f, 10); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.15f, 1.2f, -1.8f); drawCylinder(0.08f, 1.9f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.15f, 1.2f, -1.8f)); drawCylinder(0.08f, 1.9f, 10); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.15f, 1.2f, -1.8f)); drawCylinder(0.08f, 1.9f, 10); glPopMatrix();
 
     // Đèn hậu đỏ cảnh báo xe tải
     applyEmissiveMaterial(0.95f, 0.1f, 0.1f, 0.9f);
-    glPushMatrix(); glTranslatef(-0.85f, 0.6f, 3.62f); drawCuboid(0.35f, 0.25f, 0.08f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.85f, 0.6f, 3.62f); drawCuboid(0.35f, 0.25f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.85f, 0.6f, 3.62f)); drawCuboid(0.35f, 0.25f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.85f, 0.6f, 3.62f)); drawCuboid(0.35f, 0.25f, 0.08f); glPopMatrix();
 
     // 3. Hệ thống 8 bánh xe tải hạng nặng
     float twR = 0.42f, twW = 0.35f, twY = 0.42f;
     // Bánh đầu kéo
-    glPushMatrix(); glTranslatef(-1.15f, twY, -3.2f); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.15f, twY, -3.2f); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.15f, twY, -3.2f)); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.15f, twY, -3.2f)); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
     // Bánh đôi trục sau đầu kéo
-    glPushMatrix(); glTranslatef(-1.15f, twY, -1.8f); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.15f, twY, -1.8f); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.15f, twY, -1.8f)); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.15f, twY, -1.8f)); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
     // Bánh đôi trục sau Container (2 cầu đôi)
-    glPushMatrix(); glTranslatef(-1.15f, twY,  2.2f); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.15f, twY,  2.2f); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
-    glPushMatrix(); glTranslatef(-1.15f, twY,  3.2f); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.15f, twY,  3.2f); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.15f, twY,  2.2f)); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.15f, twY,  2.2f)); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.15f, twY,  3.2f)); drawSportsWheel(twR, twW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.15f, twY,  3.2f)); drawSportsWheel(twR, twW, wheelAngle, false); glPopMatrix();
 
     glPopMatrix();
 }
@@ -546,53 +676,53 @@ void drawCityBus(float x, float y, float z, float r, float g, float b, float whe
     drawVehicleShadow(x, z, 2.5f, 7.2f);
 
     glPushMatrix();
-    glTranslatef(x, y, z);
+    multMatrixGL(matTranslate(x, y, z));
 
     // 1. Thân xe buýt chính
     applyMaterial(r, g, b, 48.0f, 0.5f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.35f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.35f, 0.0f));
     drawCuboid(2.15f, 2.05f, 6.6f);
     glPopMatrix();
 
     // 2. Dải cửa sổ kính hành khách chạy suốt 2 bên sườn xe
     applyMaterial(0.18f, 0.32f, 0.45f, 96.0f, 0.9f);
     glPushMatrix();
-    glTranslatef(0.0f, 1.25f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 1.25f, 0.0f));
     drawCuboid(2.18f, 0.85f, 5.8f);
     glPopMatrix();
 
     // Kính chắn gió rộng phía trước
     glPushMatrix();
-    glTranslatef(0.0f, 1.15f, -3.31f);
+    multMatrixGL(matTranslate(0.0f, 1.15f, -3.31f));
     drawCuboid(1.95f, 1.05f, 0.08f);
     glPopMatrix();
 
     // Bảng hiệu số tuyến xe buýt phát sáng phía trên kính lái
     applyEmissiveMaterial(0.1f, 0.9f, 0.2f, 0.85f);
     glPushMatrix();
-    glTranslatef(0.0f, 2.05f, -3.31f);
+    multMatrixGL(matTranslate(0.0f, 2.05f, -3.31f));
     drawCuboid(1.4f, 0.25f, 0.08f);
     glPopMatrix();
 
     // Cửa lên xuống hành khách bên phải
     applyMaterial(0.15f, 0.15f, 0.18f, 24.0f);
     glPushMatrix();
-    glTranslatef(1.09f, 0.35f, -1.8f);
+    multMatrixGL(matTranslate(1.09f, 0.35f, -1.8f));
     drawCuboid(0.05f, 1.75f, 0.95f);
     glPopMatrix();
 
     // Cụm đèn hậu xe buýt
     applyEmissiveMaterial(0.95f, 0.08f, 0.08f, 0.9f);
-    glPushMatrix(); glTranslatef(-0.75f, 0.75f, 3.31f); drawCuboid(0.3f, 0.55f, 0.08f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.75f, 0.75f, 3.31f); drawCuboid(0.3f, 0.55f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.75f, 0.75f, 3.31f)); drawCuboid(0.3f, 0.55f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.75f, 0.75f, 3.31f)); drawCuboid(0.3f, 0.55f, 0.08f); glPopMatrix();
 
     // 3. Bốn bánh xe buýt
     float bwR = 0.38f, bwW = 0.32f, bwY = 0.38f;
-    glPushMatrix(); glTranslatef(-1.10f, bwY, -2.1f); drawSportsWheel(bwR, bwW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.10f, bwY, -2.1f); drawSportsWheel(bwR, bwW, wheelAngle, false); glPopMatrix();
-    glPushMatrix(); glTranslatef(-1.10f, bwY,  2.0f); drawSportsWheel(bwR, bwW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 1.10f, bwY,  2.0f); drawSportsWheel(bwR, bwW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.10f, bwY, -2.1f)); drawSportsWheel(bwR, bwW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.10f, bwY, -2.1f)); drawSportsWheel(bwR, bwW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.10f, bwY,  2.0f)); drawSportsWheel(bwR, bwW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.10f, bwY,  2.0f)); drawSportsWheel(bwR, bwW, wheelAngle, false); glPopMatrix();
 
     glPopMatrix();
 }
@@ -605,61 +735,60 @@ void drawPickupTruck(float x, float y, float z, float r, float g, float b, float
     drawVehicleShadow(x, z, 2.2f, 4.8f);
 
     glPushMatrix();
-    glTranslatef(x, y, z);
+    multMatrixGL(matTranslate(x, y, z));
 
     // 1. Thùng xe bán tải phía sau
     applyMaterial(r, g, b, 48.0f, 0.5f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.40f, 0.85f);
+    multMatrixGL(matTranslate(0.0f, 0.40f, 0.85f));
     drawCuboid(1.85f, 0.70f, 2.1f);
     glPopMatrix();
 
     // Khung chống lật thể thao (Roll Bar) trên thùng xe
     applyMaterial(0.12f, 0.12f, 0.14f, 32.0f);
-    glPushMatrix(); glTranslatef(-0.75f, 1.10f, 0.05f); drawCuboid(0.1f, 0.55f, 0.1f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.75f, 1.10f, 0.05f); drawCuboid(0.1f, 0.55f, 0.1f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.0f,  1.60f, 0.05f); drawCuboid(1.6f, 0.08f, 0.1f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.75f, 1.10f, 0.05f)); drawCuboid(0.1f, 0.55f, 0.1f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.75f, 1.10f, 0.05f)); drawCuboid(0.1f, 0.55f, 0.1f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.0f,  1.60f, 0.05f)); drawCuboid(1.6f, 0.08f, 0.1f); glPopMatrix();
 
     // 2. Cabin xe bán tải (Gầm cao)
     applyMaterial(r, g, b, 48.0f, 0.5f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.40f, -0.65f);
+    multMatrixGL(matTranslate(0.0f, 0.40f, -0.65f));
     drawCuboid(1.85f, 1.05f, 1.8f);
     glPopMatrix();
 
     // Kính chắn gió cabin
     applyMaterial(0.20f, 0.35f, 0.55f, 96.0f, 0.85f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.95f, -1.56f);
-    glRotatef(20.0f, 1.0f, 0.0f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.95f, -1.56f) * matRotateX(20.0f));
     drawCuboid(1.65f, 0.55f, 0.1f);
     glPopMatrix();
 
     // Nắp capo mũi xe
     applyMaterial(r, g, b, 48.0f, 0.5f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.40f, -1.85f);
+    multMatrixGL(matTranslate(0.0f, 0.40f, -1.85f));
     drawCuboid(1.80f, 0.55f, 1.0f);
     glPopMatrix();
 
     // Cản va bảo vệ trước (Bull Bar) địa hình
     applyMaterial(0.15f, 0.15f, 0.18f, 48.0f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.35f, -2.40f);
+    multMatrixGL(matTranslate(0.0f, 0.35f, -2.40f));
     drawCuboid(1.90f, 0.45f, 0.20f);
     glPopMatrix();
 
     // Đèn hậu đỏ phía sau thùng
     applyEmissiveMaterial(0.95f, 0.05f, 0.05f, 0.9f);
-    glPushMatrix(); glTranslatef(-0.75f, 0.65f, 1.91f); drawCuboid(0.25f, 0.35f, 0.06f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.75f, 0.65f, 1.91f); drawCuboid(0.25f, 0.35f, 0.06f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.75f, 0.65f, 1.91f)); drawCuboid(0.25f, 0.35f, 0.06f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.75f, 0.65f, 1.91f)); drawCuboid(0.25f, 0.35f, 0.06f); glPopMatrix();
 
     // 3. Bánh xe địa hình gầm cao (Lốp to khỏe)
     float pwR = 0.40f, pwW = 0.32f, pwY = 0.40f;
-    glPushMatrix(); glTranslatef(-0.95f, pwY, -1.35f); drawSportsWheel(pwR, pwW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.95f, pwY, -1.35f); drawSportsWheel(pwR, pwW, wheelAngle, false); glPopMatrix();
-    glPushMatrix(); glTranslatef(-0.95f, pwY,  1.15f); drawSportsWheel(pwR, pwW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.95f, pwY,  1.15f); drawSportsWheel(pwR, pwW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.95f, pwY, -1.35f)); drawSportsWheel(pwR, pwW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.95f, pwY, -1.35f)); drawSportsWheel(pwR, pwW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.95f, pwY,  1.15f)); drawSportsWheel(pwR, pwW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.95f, pwY,  1.15f)); drawSportsWheel(pwR, pwW, wheelAngle, false); glPopMatrix();
 
     glPopMatrix();
 }
@@ -672,33 +801,31 @@ void drawSedanCar(float x, float y, float z, float r, float g, float b, float wh
     drawVehicleShadow(x, z, 2.1f, 4.4f);
 
     glPushMatrix();
-    glTranslatef(x, y, z);
+    multMatrixGL(matTranslate(x, y, z));
 
     // Thân xe
     applyMaterial(r, g, b, 64.0f, 0.6f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.22f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.22f, 0.0f));
     drawCuboid(1.78f, 0.45f, 3.9f);
     glPopMatrix();
 
     // Mui cabin
     applyMaterial(r * 0.95f, g * 0.95f, b * 0.95f, 64.0f, 0.6f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.65f, 0.1f);
+    multMatrixGL(matTranslate(0.0f, 0.65f, 0.1f));
     drawCuboid(1.42f, 0.50f, 2.1f);
     glPopMatrix();
 
     // Kính chắn gió trước và sau
     applyMaterial(0.18f, 0.35f, 0.55f, 96.0f, 0.9f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.65f, -0.96f);
-    glRotatef(25.0f, 1.0f, 0.0f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.65f, -0.96f) * matRotateX(25.0f));
     drawCuboid(1.36f, 0.45f, 0.1f);
     glPopMatrix();
 
     glPushMatrix();
-    glTranslatef(0.0f, 0.65f, 1.16f);
-    glRotatef(-25.0f, 1.0f, 0.0f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, 0.65f, 1.16f) * matRotateX(-25.0f));
     drawCuboid(1.36f, 0.45f, 0.1f);
     glPopMatrix();
 
@@ -706,22 +833,22 @@ void drawSedanCar(float x, float y, float z, float r, float g, float b, float wh
     if (r > 0.8f && g > 0.7f && b < 0.3f) {
         applyEmissiveMaterial(1.0f, 0.9f, 0.1f, 0.9f);
         glPushMatrix();
-        glTranslatef(0.0f, 1.18f, 0.1f);
+        multMatrixGL(matTranslate(0.0f, 1.18f, 0.1f));
         drawCuboid(0.6f, 0.15f, 0.25f);
         glPopMatrix();
     }
 
     // Đèn hậu đỏ
     applyEmissiveMaterial(0.95f, 0.08f, 0.08f, 0.85f);
-    glPushMatrix(); glTranslatef(-0.62f, 0.38f, 1.96f); drawCuboid(0.32f, 0.15f, 0.08f); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.62f, 0.38f, 1.96f); drawCuboid(0.32f, 0.15f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.62f, 0.38f, 1.96f)); drawCuboid(0.32f, 0.15f, 0.08f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.62f, 0.38f, 1.96f)); drawCuboid(0.32f, 0.15f, 0.08f); glPopMatrix();
 
     // Bánh xe
     float swR = 0.35f, swW = 0.26f, swY = 0.35f;
-    glPushMatrix(); glTranslatef(-0.90f, swY, -1.15f); drawSportsWheel(swR, swW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.90f, swY, -1.15f); drawSportsWheel(swR, swW, wheelAngle, false); glPopMatrix();
-    glPushMatrix(); glTranslatef(-0.90f, swY,  1.15f); drawSportsWheel(swR, swW, wheelAngle, true); glPopMatrix();
-    glPushMatrix(); glTranslatef( 0.90f, swY,  1.15f); drawSportsWheel(swR, swW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.90f, swY, -1.15f)); drawSportsWheel(swR, swW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.90f, swY, -1.15f)); drawSportsWheel(swR, swW, wheelAngle, false); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-0.90f, swY,  1.15f)); drawSportsWheel(swR, swW, wheelAngle, true); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 0.90f, swY,  1.15f)); drawSportsWheel(swR, swW, wheelAngle, false); glPopMatrix();
 
     glPopMatrix();
 }
@@ -731,56 +858,54 @@ void drawSedanCar(float x, float y, float z, float r, float g, float b, float wh
 // ============================================================================
 void drawHouse(float x, float y, float z, float scale, float r, float g, float b) {
     glPushMatrix();
-    glTranslatef(x, y, z);
-    glScalef(scale, scale, scale);
+    multMatrixGL(matTranslate(x, y, z) * matScale(scale, scale, scale));
 
     float houseW = 5.0f, houseH = 4.2f, houseL = 6.0f;
     applyMaterial(r, g, b, 24.0f, 0.2f);
     drawCuboid(houseW, houseH, houseL);
 
     applyMaterial(0.35f, 0.20f, 0.10f, 16.0f);
-    glPushMatrix(); glTranslatef(0.0f, 0.0f, houseL * 0.5f + 0.02f); drawCuboid(1.2f, 2.2f, 0.05f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, 0.0f, houseL * 0.5f + 0.02f)); drawCuboid(1.2f, 2.2f, 0.05f); glPopMatrix();
 
     applyMaterial(0.6f, 0.8f, 0.95f, 80.0f, 0.8f);
-    glPushMatrix(); glTranslatef( 1.5f, 2.2f, houseL * 0.5f + 0.02f); drawCuboid(1.0f, 1.0f, 0.05f); glPopMatrix();
-    glPushMatrix(); glTranslatef(-1.5f, 2.2f, houseL * 0.5f + 0.02f); drawCuboid(1.0f, 1.0f, 0.05f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate( 1.5f, 2.2f, houseL * 0.5f + 0.02f)); drawCuboid(1.0f, 1.0f, 0.05f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(-1.5f, 2.2f, houseL * 0.5f + 0.02f)); drawCuboid(1.0f, 1.0f, 0.05f); glPopMatrix();
 
     applyMaterial(0.75f, 0.22f, 0.15f, 32.0f, 0.3f);
-    glPushMatrix(); glTranslatef(0.0f, houseH, 0.0f); drawPyramid(houseW + 0.8f, houseL + 0.8f, 2.8f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, houseH, 0.0f)); drawPyramid(houseW + 0.8f, houseL + 0.8f, 2.8f); glPopMatrix();
 
     glPopMatrix();
 }
 
 void drawTree(float x, float y, float z, float scale) {
     glPushMatrix();
-    glTranslatef(x, y, z);
-    glScalef(scale, scale, scale);
+    multMatrixGL(matTranslate(x, y, z) * matScale(scale, scale, scale));
 
     applyMaterial(0.42f, 0.26f, 0.14f, 12.0f, 0.1f);
     drawCylinder(0.35f, 2.5f, 12);
 
     applyMaterial(0.12f, 0.55f, 0.18f, 24.0f, 0.2f);
-    glPushMatrix(); glTranslatef(0.0f, 2.0f, 0.0f); drawCone(1.8f, 3.0f, 14); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, 2.0f, 0.0f)); drawCone(1.8f, 3.0f, 14); glPopMatrix();
 
     applyMaterial(0.18f, 0.68f, 0.22f, 24.0f, 0.2f);
-    glPushMatrix(); glTranslatef(0.0f, 3.8f, 0.0f); drawCone(1.4f, 2.6f, 14); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(0.0f, 3.8f, 0.0f)); drawCone(1.4f, 2.6f, 14); glPopMatrix();
 
     glPopMatrix();
 }
 
 void drawLamppost(float x, float y, float z, bool onLeftSide, bool isNight) {
     glPushMatrix();
-    glTranslatef(x, y, z);
+    multMatrixGL(matTranslate(x, y, z));
 
     applyMaterial(0.6f, 0.62f, 0.65f, 64.0f, 0.5f);
     drawCylinder(0.18f, 7.0f, 10);
 
     float armLen = 2.4f;
     float dir = onLeftSide ? 1.0f : -1.0f;
-    glPushMatrix(); glTranslatef(dir * armLen * 0.5f, 6.8f, 0.0f); drawCuboid(armLen, 0.16f, 0.16f); glPopMatrix();
+    glPushMatrix(); multMatrixGL(matTranslate(dir * armLen * 0.5f, 6.8f, 0.0f)); drawCuboid(armLen, 0.16f, 0.16f); glPopMatrix();
 
     glPushMatrix();
-    glTranslatef(dir * armLen, 6.6f, 0.0f);
+    multMatrixGL(matTranslate(dir * armLen, 6.6f, 0.0f));
     applyMaterial(0.4f, 0.4f, 0.4f, 32.0f);
     drawCuboid(0.5f, 0.2f, 0.3f);
 
@@ -789,7 +914,7 @@ void drawLamppost(float x, float y, float z, bool onLeftSide, bool isNight) {
     } else {
         applyMaterial(0.9f, 0.9f, 0.85f, 32.0f);
     }
-    glTranslatef(0.0f, -0.1f, 0.0f);
+    multMatrixGL(matTranslate(0.0f, -0.1f, 0.0f));
     drawCuboid(0.35f, 0.08f, 0.22f);
     glPopMatrix();
 
@@ -809,11 +934,11 @@ void drawMountains(float roadLength) {
     applyMaterial(0.28f, 0.35f, 0.45f, 16.0f, 0.05f);
     for (int i = 0; i < 5; ++i) {
         glPushMatrix();
-        glTranslatef(mountainData[i][0], mountainData[i][1], mountainData[i][2]);
+        multMatrixGL(matTranslate(mountainData[i][0], mountainData[i][1], mountainData[i][2]));
         drawPyramid(mountainData[i][3], mountainData[i][3], mountainData[i][4]);
 
         applyMaterial(0.90f, 0.92f, 0.98f, 32.0f, 0.2f);
-        glTranslatef(0.0f, mountainData[i][4] * 0.72f, 0.0f);
+        multMatrixGL(matTranslate(0.0f, mountainData[i][4] * 0.72f, 0.0f));
         drawPyramid(mountainData[i][3] * 0.32f, mountainData[i][3] * 0.32f, mountainData[i][4] * 0.28f);
         glPopMatrix();
     }
@@ -841,12 +966,12 @@ void drawRoadAndEnvironment(float totalDistance, float roadWidth, float roadLeng
     // 3. Vỉa hè / Lề đường lát đá xám
     applyMaterial(0.72f, 0.72f, 0.74f, 16.0f);
     glPushMatrix();
-    glTranslatef(-roadWidth * 0.5f - 0.6f, 0.05f, -roadLength * 0.5f + 15.0f);
+    multMatrixGL(matTranslate(-roadWidth * 0.5f - 0.6f, 0.05f, -roadLength * 0.5f + 15.0f));
     drawCuboid(1.2f, 0.1f, roadLength + 40.0f);
     glPopMatrix();
 
     glPushMatrix();
-    glTranslatef( roadWidth * 0.5f + 0.6f, 0.05f, -roadLength * 0.5f + 15.0f);
+    multMatrixGL(matTranslate( roadWidth * 0.5f + 0.6f, 0.05f, -roadLength * 0.5f + 15.0f));
     drawCuboid(1.2f, 0.1f, roadLength + 40.0f);
     glPopMatrix();
 
@@ -910,12 +1035,12 @@ void drawRoadAndEnvironment(float totalDistance, float roadWidth, float roadLeng
     // 6. Hộ lan kim loại bảo vệ 2 bên mép đường
     applyMaterial(0.75f, 0.78f, 0.82f, 64.0f, 0.6f);
     glPushMatrix();
-    glTranslatef(-roadWidth * 0.5f - 0.1f, 0.45f, -roadLength * 0.5f + 15.0f);
+    multMatrixGL(matTranslate(-roadWidth * 0.5f - 0.1f, 0.45f, -roadLength * 0.5f + 15.0f));
     drawCuboid(0.12f, 0.25f, roadLength + 30.0f);
     glPopMatrix();
 
     glPushMatrix();
-    glTranslatef( roadWidth * 0.5f + 0.1f, 0.45f, -roadLength * 0.5f + 15.0f);
+    multMatrixGL(matTranslate( roadWidth * 0.5f + 0.1f, 0.45f, -roadLength * 0.5f + 15.0f));
     drawCuboid(0.12f, 0.25f, roadLength + 30.0f);
     glPopMatrix();
 }

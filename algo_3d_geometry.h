@@ -32,9 +32,41 @@ struct Vector3 {
     Vector3 operator*(float s) const { return Vector3(x * s, y * s, z * s); }
 };
 
+float dotProduct(const Vector3& a, const Vector3& b);
 Vector3 crossProduct(const Vector3& a, const Vector3& b);
 Vector3 normalize(const Vector3& v);
 Vector3 calcNormal(const Vector3& v0, const Vector3& v1, const Vector3& v2);
+
+// ============================================================================
+// 1b. CẤU TRÚC MA TRẬN BIẾN ĐỔI 4x4 TỰ CÀI ĐẶT (COLUMN-MAJOR)
+// ============================================================================
+struct Matrix4x4 {
+    float m[16]; // Lưu trữ dạng cột (column-major) tương thích trực tiếp OpenGL
+
+    Matrix4x4(); // Khởi tạo toàn bộ phần tử bằng 0
+    float& at(int row, int col) { return m[col * 4 + row]; }
+    float at(int row, int col) const { return m[col * 4 + row]; }
+
+    static Matrix4x4 identity();
+    Matrix4x4 operator*(const Matrix4x4& rhs) const;
+    Vector3 transformPoint(const Vector3& p) const;
+};
+
+// Các ma trận biến đổi Affine 3D cơ sở
+Matrix4x4 matTranslate(float tx, float ty, float tz);
+Matrix4x4 matScale(float sx, float sy, float sz);
+Matrix4x4 matRotateX(float angleDeg);
+Matrix4x4 matRotateY(float angleDeg);
+Matrix4x4 matRotateZ(float angleDeg);
+
+// Các ma trận Camera (View) và Phép chiếu (Projection)
+Matrix4x4 matLookAt(const Vector3& eye, const Vector3& center, const Vector3& up);
+Matrix4x4 matPerspective(float fovyDeg, float aspect, float zNear, float zFar);
+Matrix4x4 matOrtho2D(float left, float right, float bottom, float top);
+
+// Nạp và nhân ma trận tự cài đặt vào OpenGL Matrix Stack (glLoadMatrixf / glMultMatrixf)
+void loadMatrixGL(const Matrix4x4& mat);
+void multMatrixGL(const Matrix4x4& mat);
 
 // ============================================================================
 // 2. CÁC HÀM DỰNG HÌNH KHỐI 3D NGUYÊN THỦY (PRIMITIVES)
