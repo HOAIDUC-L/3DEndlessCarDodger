@@ -304,58 +304,58 @@ void updateParticles(float dt) {
 }
 
 void renderParticles() {
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT);
+    flushRenderBatch();
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDisable(GL_LIGHTING);
 
+    Vector3 center(0.0f, 0.0f, 0.0f);
+    Vector3 nFront(0.0f, 0.0f, 1.0f);
     for (size_t i = 0; i < exhaustParticles.size(); ++i) {
         const ExhaustParticle& p = exhaustParticles[i];
-        glColor4f(0.85f, 0.85f, 0.88f, p.alpha);
+        applyMaterial(0.85f, 0.85f, 0.88f, 1.0f, 0.0f, p.alpha);
 
-        glPushMatrix();
-        multMatrixGL(matTranslate(p.x, p.y, p.z));
+        pushModelMatrix();
+        multModelMatrix(matTranslate(p.x, p.y, p.z));
         float r = p.size;
-        glBegin(GL_TRIANGLE_FAN);
-        glVertex3f(0.0f, 0.0f, 0.0f);
-        for (int a = 0; a <= 8; ++a) {
-            float ang = a * 2.0f * (float)M_PI / 8.0f;
-            glVertex3f(r * std::cos(ang), r * std::sin(ang), 0.0f);
+        for (int a = 0; a < 8; ++a) {
+            float a1 = a * 2.0f * (float)M_PI / 8.0f;
+            float a2 = (a + 1) * 2.0f * (float)M_PI / 8.0f;
+            Vector3 p1(r * std::cos(a1), r * std::sin(a1), 0.0f);
+            Vector3 p2(r * std::cos(a2), r * std::sin(a2), 0.0f);
+            renderTriangleCPU(center, nFront, p1, nFront, p2, nFront, false, false);
         }
-        glEnd();
-        glPopMatrix();
+        popModelMatrix();
     }
 
+    flushRenderBatch();
     glPopAttrib();
 }
 
 // ============================================================================
-// 6. THIẾT LẬP CAMERA (CAM TRANSFORMATION)
+// 6. THIẾT LẬP CAMERA (CAM TRANSFORMATION - TÍNH TRÊN CPU)
 // ============================================================================
 void setupCamera() {
-    glMatrixMode(GL_MODELVIEW);
-
-    Matrix4x4 viewMat;
+    Vector3 eye, center, up(0.0f, 1.0f, 0.0f);
     if (currentCamera == CAM_THIRD_PERSON) {
-        viewMat = matLookAt(
-            Vector3(playerX * 0.65f, 4.2f, playerZ + 7.5f),
-            Vector3(playerX * 0.9f,  1.2f, playerZ - 12.0f),
-            Vector3(0.0f, 1.0f, 0.0f)
-        );
+        eye = Vector3(playerX * 0.65f, 4.2f, playerZ + 7.5f);
+        center = Vector3(playerX * 0.9f,  1.2f, playerZ - 12.0f);
     } else if (currentCamera == CAM_TOP_DOWN) {
-        viewMat = matLookAt(
-            Vector3(0.0f, 32.0f, playerZ + 2.0f),
-            Vector3(0.0f,  0.0f, playerZ - 22.0f),
-            Vector3(0.0f,  1.0f, 0.0f)
-        );
+        eye = Vector3(0.0f, 32.0f, playerZ + 2.0f);
+        center = Vector3(0.0f,  0.0f, playerZ - 22.0f);
     } else { // CAM_FIRST_PERSON
-        viewMat = matLookAt(
-            Vector3(playerX, 1.15f, playerZ - 0.6f),
-            Vector3(playerX, 1.0f,  playerZ - 30.0f),
-            Vector3(0.0f,    1.0f,  0.0f)
-        );
+        eye = Vector3(playerX, 1.15f, playerZ - 0.6f);
+        center = Vector3(playerX, 1.0f,  playerZ - 30.0f);
     }
-    loadMatrixGL(viewMat);
+
+    setViewMatrix(matLookAt(eye, center, up), eye);
+    loadModelMatrix(Matrix4x4::identity());
+
+    // Để OpenGL pass-through cho tọa độ 4D Clip Space đã nhân trên CPU
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
 }
 
 // ============================================================================
@@ -515,12 +515,11 @@ void drawHUD() {
 // 8. HÀM HIỂN THỊ CHÍNH (DISPLAY CALLBACK)
 // ============================================================================
 void display() {
+    setupLighting(isNightMode, playerX, playerZ);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     applyRenderMode(currentRenderMode);
-
     setupCamera();
-    setupLighting(isNightMode, playerX, playerZ);
     setupFog(isNightMode);
 
     // 1. Vẽ mặt đường chia lưới Subdivided Grid và dãy núi xa
@@ -559,6 +558,9 @@ void display() {
 
     // 5. Vẽ hiệu ứng hạt khói ống xả
     renderParticles();
+
+    // Xuất toàn bộ hình học 3D đã xử lý trên CPU ra OpenGL Rasterizer trước khi vẽ HUD 2D
+    flushRenderBatch();
 
     // 6. Vẽ giao diện HUD 2D và Minimap Radar
     drawHUD();
@@ -767,10 +769,12 @@ void reshape(int width, int height) {
 
     glViewport(0, 0, width, height);
 
-    glMatrixMode(GL_PROJECTION);
-    loadMatrixGL(matPerspective(60.0f, aspect, 0.5f, 300.0f));
+    setProjectionMatrix(matPerspective(60.0f, aspect, 0.5f, 300.0f));
 
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
     glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
 }
 
 // ============================================================================
@@ -810,10 +814,7 @@ int main(int argc, char** argv) {
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
-    glEnable(GL_NORMALIZE);
     glEnable(GL_MULTISAMPLE);
-    glEnable(GL_COLOR_MATERIAL);
-    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
 
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);

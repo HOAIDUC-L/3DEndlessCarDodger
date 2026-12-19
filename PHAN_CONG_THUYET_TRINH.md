@@ -1,16 +1,16 @@
 # PHÂN CHIA HỌC VÀ THUYẾT TRÌNH THUẬT TOÁN ĐỒ HỌA (NHÓM 3 NGƯỜI)
 
-Tài liệu này phân chia các thuật toán đồ họa máy tính tiêu biểu trong dự án **3D Endless Supercar Dodger** cho **3 thành viên** học và trình bày trước giảng viên, kèm vị trí chính xác trong mã nguồn, phím tắt demo trực tiếp và các câu hỏi vấn đáp trọng tâm.
+Tài liệu này phân chia các thuật toán đồ họa máy tính tiêu biểu trong dự án **3D Endless Supercar Dodger** cho **3 thành viên** học và trình bày trước giảng viên. Toàn bộ các thuật toán 2D & 3D (Ma trận, Matrix Stack, Back-face Culling, Chiếu sáng Phong + Spotlight, Tô bóng Flat/Gouraud và Sương mù tuyến tính) đều **tự cài đặt 100% trên CPU bằng C++**; OpenGL chỉ giữ vai trò xuất hình (`glVertex4f`/`glColor4f` trong `flushRenderBatch()`), Z-Buffer (`GL_DEPTH_TEST`), hòa trộn `GL_BLEND` và giao diện 2D.
 
 ---
 
 ## 1. BẢNG TỔNG QUAN PHÂN CÔNG
 
-| Thành viên | Chủ đề phụ trách | File code chính | Thuật toán tiêu biểu | Phím tắt demo |
+| Thành viên | Chủ đề phụ trách | File code chính | Thuật toán tiêu biểu (tự tính CPU) | Phím tắt demo |
 | :---: | :--- | :--- | :--- | :---: |
 | **Người 1** | Đồ họa 2D cơ sở & Cắt xén | `algo_2d.h`, `algo_2d.cpp`, `drawHUD()` (`main.cpp`) | Bresenham, Midpoint Circle, Cohen-Sutherland, Chiếu `matOrtho2D` | **`M`** |
-| **Người 2** | Mô hình hóa 3D, Ma trận 4×4 & Camera | `algo_3d_geometry.h`, `algo_3d_geometry.cpp`, `main.cpp` | Pháp tuyến CCW (`calcNormal`), Khối 3D, Ma trận tự cài đặt `Matrix4x4` (`matTranslate`, `matRotateX/Y/Z`, `matScale`, `matLookAt`, `matPerspective`), AABB & Planar Shadow | **`C`**, **`A/D`**, **`W/S`**, **`Space`** |
-| **Người 3** | Khử mặt khuất, Tô bóng, Chiếu sáng & Sương mù | `algo_shading_culling.h`, `algo_shading_culling.cpp`, lưới đường (`algo_3d_geometry.cpp`) | Wireframe, Back-face Culling, Z-Buffer, Flat & Gouraud Shading, Phong Lighting & Spotlight, Subdivided Road Grid, Linear Fog | **`1`**, **`2`**, **`3`**, **`4`**, **`N`** |
+| **Người 2** | Mô hình hóa 3D, CPU Matrix Stack & Camera | `algo_3d_geometry.h`, `algo_3d_geometry.cpp`, `main.cpp` | Pháp tuyến CCW (`calcNormal`), Khối 3D, `Matrix4x4` + CPU Matrix Stack (`pushModelMatrix`/`popModelMatrix`/`multModelMatrix`), `matLookAt`/`matPerspective`, AABB & Planar Shadow | **`C`**, **`A/D`**, **`W/S`**, **`Space`** |
+| **Người 3** | Khử mặt khuất, Tô bóng, Chiếu sáng & Sương mù trên CPU | `algo_shading_culling.h`, `algo_shading_culling.cpp`, lưới đường (`algo_3d_geometry.cpp`) | `isFrontFacingCPU` (Back-face Culling), `computePhongLightingCPU` (Phong + Spotlight), Flat & Gouraud (`renderTriangleCPU`), `applyLinearFogCPU`, Subdivided Road Grid | **`1`**, **`2`**, **`3`**, **`4`**, **`N`** |
 
 ---
 
@@ -37,7 +37,7 @@ Tài liệu này phân chia các thuật toán đồ họa máy tính tiêu bi�
    - **Ứng dụng:** Vẽ các phương tiện giao thông (`fill = true`, dòng `223–239`) và siêu xe người chơi (`fill = false` cho viền trắng, `fill = true` cho lõi xanh, dòng `248–251`).
    - **Nguyên lý cốt lõi:** Khởi tạo `x = 0, y = r`, biến quyết định `p = 1 - r`. Nếu `p < 0` chọn điểm $E$ (`p += 2*x + 1`); ngược lại giảm `y` chọn điểm $SE$ (`p += 2*(x - y) + 1`). Tận dụng tính đối xứng 8 phần (`plot8`) và quét ngang `[xc - px .. xc + px]`, `[xc - py .. xc + py]` khi tô đặc.
 4. **Chuyển đổi tọa độ 3D sang 2D HUD (`worldToMinimap` & `matOrtho2D`)**
-   - **Vị trí:** `worldToMinimap` tại `algo_2d.cpp` (dòng `202–211`); thiết lập ma trận chiếu trực giao tự cài đặt `matOrtho2D` (nạp qua `loadMatrixGL` / `glLoadMatrixf`) tại `drawHUD` (`main.cpp`, dòng `384–390`, gọi `drawMinimap` ở dòng `451`).
+   - **Vị trí:** `worldToMinimap` tại `algo_2d.cpp` (dòng `202–211`); thiết lập ma trận chiếu trực giao tự cài đặt `matOrtho2D` (nạp qua `loadMatrixGL`) tại `drawHUD` (`main.cpp`, dòng `384–390`, gọi `drawMinimap` ở dòng `451`).
 
 #### 1.2. Câu hỏi cô có thể hỏi (Người 1)
 - **Hỏi:** *Tại sao `drawLineBresenham` không gọi hàm `putPixel` ở dòng 16 mà gọi trực tiếp `glVertex2i`?*  
@@ -47,71 +47,78 @@ Tài liệu này phân chia các thuật toán đồ họa máy tính tiêu bi�
 
 ---
 
-### NGƯỜI 2: MÔ HÌNH HÓA 3D, MA TRẬN BIẾN ĐỔI 4×4 TỰ CÀI ĐẶT & CAMERA
+### NGƯỜI 2: MÔ HÌNH HÓA 3D, MA TRẬN 4×4 & CPU MATRIX STACK
 
 #### 2.1. Các thuật toán cần nắm và vị trí trong code
 1. **Tính Vector Pháp tuyến & Quy ước đỉnh ngược chiều kim đồng hồ (CCW)**
-   - **Vị trí:** `dotProduct`, `crossProduct`, `normalize`, `calcNormal` tại `algo_3d_geometry.cpp` (dòng `21–45`); các khối nguyên thủy `drawCuboid` (dòng `187–234`), `drawPyramid` (dòng `236–269`), `drawCylinder` (dòng `303–337`), `drawCone` (dòng `339–372`).
+   - **Vị trí:** `Vector4` (`algo_3d_geometry.h`, dòng `35`), `dotProduct`, `crossProduct`, `normalize`, `calcNormal` tại `algo_3d_geometry.cpp`; các khối nguyên thủy nộp trực tiếp qua CPU pipeline `renderTriangleCPU`/`renderQuadCPU`: `drawCuboid` (dòng `253`), `drawPyramid` (dòng `300`), `drawCylinder` (dòng `352`), `drawCone` (dòng `380`).
    - **Nguyên lý cốt lõi:**
-     - Công thức: $\vec{N} = \text{normalize}((v_1 - v_0) \times (v_2 - v_0))$.
-     - Quy ước đỉnh **CCW** khi nhìn từ bên ngoài giúp vector pháp tuyến hướng ra ngoài khối, đảm bảo cả tính toán ánh sáng lẫn **Back-face Culling** (`GL_CCW`) hoạt động chính xác.
-     - Hình trụ (`drawCylinder`) và hình nón (`drawCone`) xấp xỉ mặt cong bằng đa giác (`slices`) với góc chia `2 * M_PI / slices`.
-2. **Thư viện Ma trận 4×4 tự cài đặt (`Matrix4x4`) & Biến đổi hình học 3D phân cấp**
-   - **Cài đặt `Matrix4x4` (lưu dạng cột `column-major`):** Khai báo tại `algo_3d_geometry.h` (dòng `43–69`), cài đặt tại `algo_3d_geometry.cpp` (dòng `47–181`):
-     - `Matrix4x4::identity()`, phép nhân ma trận `operator*`, `transformPoint`.
-     - Ma trận Affine 3D: `matTranslate`, `matScale`, `matRotateX`, `matRotateY`, `matRotateZ` (dòng `90–140`).
-     - Ma trận Camera & Phép chiếu: `matLookAt`, `matPerspective`, `matOrtho2D` (dòng `142–173`).
-     - Nạp/nhân vào ngăn xếp OpenGL: `loadMatrixGL` (`glLoadMatrixf`), `multMatrixGL` (`glMultMatrixf`) (dòng `175–181`).
-   - **Ứng dụng phân cấp (Matrix Stack + `operator*`):**
-     - `drawSportsWheel` (`algo_3d_geometry.cpp`, dòng `408–461`): Nhân gộp `matRotateZ(±90°) * matTranslate(0, -width/2, 0)` để căn giữa bánh, xoay lăn `matRotateY(rollRot)`, và xoay lặp `matRotateY(s * 72°) * matTranslate(...)` vẽ 5 chấu mâm.
-     - `drawSuperCar` (`algo_3d_geometry.cpp`, dòng `466–584`): Nhân gộp `matTranslate(x, 0, z) * matRotateZ(-rollAngle)` để nghiêng thân xe khi chuyển làn, lắp ghép cản, cabin, kính chắn gió bán trong suốt (`GL_BLEND`, dòng `510–534`), gương, cánh gió, 4 ống xả và 4 bánh xe.
-     - 4 phương tiện giao thông (`drawSemiTruck`, `drawCityBus`, `drawPickupTruck`, `drawSedanCar`, dòng `594–854`) và cảnh quan (`drawHouse`, `drawTree`, `drawLamppost`, `drawMountains`, dòng `859–945`).
-   - **Cập nhật góc quay bánh xe theo vật lý:** Trong `update()` (`main.cpp`, dòng `594–596`), góc quay tăng theo quãng đường di chuyển: `wheelRotationAngle += (movedDist / wheelRadius) * (180.0f / M_PI)` với `wheelRadius = 0.36f`.
+     - Công thức pháp tuyến: $\vec{N} = \text{normalize}((v_1 - v_0) \times (v_2 - v_0))$.
+     - Quy ước đỉnh **CCW** khi nhìn từ bên ngoài (đã chuẩn hóa đúng cả mặt bên và 2 nắp của `drawCylinder`/`drawCone`) giúp pháp tuyến hướng ra ngoài khối để `isFrontFacingCPU` và chiếu sáng Phong trên CPU tính chính xác.
+2. **Thư viện Ma trận 4×4 & CPU Matrix Stack (bỏ hẳn `glPushMatrix`/`glPopMatrix` 3D)**
+   - **Cài đặt `Matrix4x4` (column-major):** Khai báo tại `algo_3d_geometry.h` (dòng `49–86`):
+     - `identity()`, `operator*`, `transformPoint()`, `transformVec4()` (xuất tọa độ đồng nhất Clip Space `(x, y, z, w)`), `transformDirection()` (nhân 3×3 cho vector pháp tuyến).
+     - Ma trận Affine 3D: `matTranslate`, `matScale`, `matRotateX`, `matRotateY`, `matRotateZ`.
+     - Ma trận Camera & Phép chiếu: `matLookAt`, `matPerspective`, `matOrtho2D`.
+     - Ngăn xếp ma trận tự quản lý trên CPU (`algo_3d_geometry.cpp`, dòng `198–233`): `pushModelMatrix()`, `popModelMatrix()`, `loadModelMatrix()`, `multModelMatrix()`, `setViewMatrix()`, `setProjectionMatrix()`.
+   - **Ứng dụng phân cấp:**
+     - `drawSportsWheel` (`algo_3d_geometry.cpp`, dòng `446`): `matRotateZ(±90°) * matTranslate(0, -width/2, 0)`, xoay lăn `matRotateY(rollRot)`, 5 chấu `matRotateY(s * 72°) * matTranslate(...)`.
+     - `drawSuperCar` (`algo_3d_geometry.cpp`, dòng `504`): `matTranslate(x, 0, z) * matRotateZ(-rollAngle)`, kính chắn gió bán trong suốt `GL_BLEND` (dòng `548`).
+     - 4 phương tiện giao thông (`drawSemiTruck` dòng `629`, `drawCityBus` dòng `710`, `drawPickupTruck` dòng `769`, `drawSedanCar` dòng `835`) và cảnh quan (`drawHouse` dòng `894`, `drawTree` dòng `915`, `drawLamppost` dòng `931`, `drawMountains` dòng `959`).
+   - **Cập nhật góc quay bánh xe theo vật lý:** Trong `update()` (`main.cpp`, dòng `597`), `wheelRotationAngle += (movedDist / wheelRadius) * (180.0f / M_PI)` với `wheelRadius = 0.36f`.
 3. **Phép chiếu phối cảnh, Camera (`matLookAt`), Đổ bóng gầm xe & Va chạm AABB**
-   - **Phép chiếu phối cảnh (`reshape`):** `main.cpp` (dòng `764–774`), gọi `loadMatrixGL(matPerspective(60.0f, aspect, 0.5f, 300.0f))`.
-   - **3 góc nhìn Camera (`setupCamera`):** `main.cpp` (dòng `335–359`), tự dựng ma trận view bằng `matLookAt` cho góc nhìn sau xe (`CAM_THIRD_PERSON`), toàn cảnh trên cao (`CAM_TOP_DOWN`) và mui xe (`CAM_FIRST_PERSON`), nạp bằng `loadMatrixGL`, chuyển đổi bằng phím **`C`**.
-   - **Đổ bóng phẳng (`drawVehicleShadow`):** `algo_3d_geometry.cpp` (dòng `377–398`), vẽ hình elip 16 cạnh bán trong suốt (`GL_BLEND`) đặt tại độ cao `Y = 0.015f`.
-   - **Phát hiện va chạm AABB (`struct AABB`):** `main.cpp` (dòng `89–120` và vòng kiểm tra trong `update()` dòng `602–620`), kiểm tra giao nhau đồng thời trên cả 3 trục $X, Y, Z$ theo kích thước riêng của từng loại xe (`setupVehicleSpecs`, dòng `161–202`).
+   - **Phép chiếu phối cảnh (`reshape`):** `main.cpp` (dòng `766–777`), gọi `setProjectionMatrix(matPerspective(60.0f, aspect, 0.5f, 300.0f))` và đặt ma trận OpenGL về đơn vị (pass-through).
+   - **3 góc nhìn Camera (`setupCamera`):** `main.cpp` (dòng `338–360`), gọi `setViewMatrix(matLookAt(eye, center, up), eye)` cho 3 góc nhìn (phím **`C`**).
+   - **Đổ bóng phẳng (`drawVehicleShadow`):** `algo_3d_geometry.cpp` (dòng `412`), vẽ 16 tam giác quạt bán trong suốt (`GL_BLEND`) tại độ cao `Y = 0.015f` (gọi `flushRenderBatch()` trước/sau để tách trạng thái blend).
+   - **Phát hiện va chạm AABB (`struct AABB`):** `main.cpp` (dòng `89`, thông số từng xe tại `setupVehicleSpecs` dòng `161`), kiểm tra giao nhau đồng thời trên 3 trục $X, Y, Z$.
 
 #### 2.2. Câu hỏi cô có thể hỏi (Người 2)
-- **Hỏi:** *Vì sao `Matrix4x4` lại lưu phần tử theo chỉ số `m[col * 4 + row]`?*  
-  **Đáp:** OpenGL quy ước ma trận lưu theo **cột (column-major)**. Dùng hàm truy cập `at(row, col) { return m[col * 4 + row]; }` vừa giúp viết công thức toán đúng thứ tự hàng–cột quen thuộc, vừa truyền thẳng mảng `m` vào `glLoadMatrixf` / `glMultMatrixf` không cần chuyển vị.
-- **Hỏi:** *Thứ tự nhân `matTranslate(...) * matRotateZ(...)` có đổi ngược lại được không?*  
-  **Đáp:** Không. Trong OpenGL (post-multiply `M_new = M_cur * A * B`), ma trận bên phải tác dụng lên điểm trước: `matTranslate * matRotateZ` xoay vật quanh tâm cục bộ trước rồi mới tịnh tiến ra vị trí `(x, 0, z)`. Đổi ngược lại sẽ làm vật quay vòng tròn quanh gốc tọa độ.
-- **Hỏi:** *Vì sao cần `glPushMatrix()` và `glPopMatrix()` khi vẽ xe và bánh xe?*  
-  **Đáp:** Để cô lập phép biến đổi cục bộ của từng bộ phận (như quay bánh xe hay đặt vị trí gương, ống xả) trên ngăn xếp ma trận `GL_MODELVIEW`, tránh làm biến đổi của bộ phận này ảnh hưởng cộng dồn sang các bộ phận khác.
+- **Hỏi:** *Bài đã bỏ các hàm ma trận của OpenGL chưa?*  
+  **Đáp:** Rồi. Không chỉ bỏ `glTranslatef`/`glRotatef`/`glScalef`/`gluLookAt`/`gluPerspective`/`gluOrtho2D`, toàn bộ phép nhân Model → View → Projection cho 3D và ngăn xếp `pushModelMatrix()`/`popModelMatrix()` đều chạy bằng C++ trên CPU; OpenGL chỉ nhận tọa độ đồng nhất Clip Space 4D qua `glVertex4f` với ma trận OpenGL là đơn vị (`glLoadIdentity()`).
+- **Hỏi:** *Vì sao `Matrix4x4` lưu theo chỉ số `m[col * 4 + row]` và nhân `matTranslate * matRotateZ`?*  
+  **Đáp:** Để khớp chuẩn column-major của OpenGL (truyền thẳng vào `glLoadMatrixf` cho HUD 2D); khi nhân `M * T * R * p`, ma trận bên phải tác động lên điểm trước nên vật xoay quanh tâm cục bộ rồi mới tịnh tiến tới `(x, 0, z)`.
+- **Hỏi:** *Khi dùng `matScale` trong `drawHouse`/`drawTree`, pháp tuyến xử lý thế nào khi đã tắt `GL_NORMALIZE`?*  
+  **Đáp:** Trong `renderTriangleCPU` (`algo_shading_culling.cpp`), sau khi nhân `M.transformDirection(n)` ta gọi trực tiếp hàm `normalize(...)` tự viết trên CPU trước khi tính chiếu sáng Phong.
 - **Hỏi:** *Tại sao đổ bóng gầm xe ở `Y = 0.015f` chứ không phải `Y = 0.0f`?*  
-  **Đáp:** Mặt đường nhựa nằm ở `Y = 0.0f`. Nếu vẽ bóng ở đúng `0.0f` sẽ xảy ra xung đột độ sâu (**Z-fighting**) gây nhấp nháy; nâng nhẹ lên `0.015f` giúp bóng luôn nằm ngay trên mặt đường.
-- **Hỏi:** *Khi dùng `matScale` (như trong `drawHouse`, `drawTree`), vector pháp tuyến có bị sai lệch không?*  
-  **Đáp:** Có nếu tỉ lệ scale làm thay đổi độ dài vector pháp tuyến; chương trình đã bật `glEnable(GL_NORMALIZE)` trong `main()` (`main.cpp`, dòng `813`) để OpenGL tự chuẩn hóa lại pháp tuyến về độ dài đơn vị.
+  **Đáp:** Để tránh xung đột độ sâu (**Z-fighting**) với mặt đường nhựa nằm ở `Y = 0.0f`.
 
 ---
 
-### NGƯỜI 3: KHỬ MẶT KHUẤT, TÔ BÓNG, CHIẾU SÁNG PHONG & SƯƠNG MÙ
+### NGƯỜI 3: KHỬ MẶT KHUẤT, TÔ BÓNG, CHIẾU SÁNG PHONG & SƯƠNG MÙ TRÊN CPU
 
 #### 3.1. Các thuật toán cần nắm và vị trí trong code
-1. **4 Chế độ Khử mặt khuất & Tô bóng (`applyRenderMode`)**
-   - **Vị trí:** `algo_shading_culling.cpp` (dòng `14–57`), enum `RenderMode` tại `algo_shading_culling.h` (dòng `23–28`), xử lý phím toggle **`1`–`4`** tại `main.cpp` (dòng `652–666`).
+Toàn bộ Module 3 đã **tắt `GL_LIGHTING`, `GL_CULL_FACE`, `GL_FOG` và `glShadeModel`** của OpenGL (`applyRenderMode`, `algo_shading_culling.cpp`, dòng `90–111`) để tự tính toán bằng C++:
+
+1. **Khử mặt sau (`isFrontFacingCPU`) & 4 chế độ hiển thị (`renderTriangleCPU`, `renderQuadCPU`)**
+   - **Vị trí:** `isFrontFacingCPU` (`algo_shading_culling.cpp`, dòng `198`), `renderTriangleCPU` (dòng `287`), `renderQuadCPU` (dòng `368`), `flushRenderBatch` (dòng `400`), phím toggle **`1`–`4`** (`main.cpp`, dòng `654`).
+   - **Công thức Back-face Culling tự tính:**
+     - Pháp tuyến mặt: $\vec{N}_{\text{face}} = (w_1 - w_0) \times (w_2 - w_0)$.
+     - Vector hướng camera: $\vec{V}_{\text{cam}} = \text{camPos} - w_0$.
+     - Giữ lại mặt khi $\vec{N}_{\text{face}} \cdot \vec{V}_{\text{cam}} > 0$, ngược lại loại bỏ trước khi chiếu.
    - **Phân tích đối chiếu 4 chế độ khi demo:**
-     - **Phím `1` (`MODE_WIREFRAME`, dòng `16–22`):** `glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)`, tắt Z-Buffer, tắt Back-face Culling, tắt Lighting và Fog để quan sát toàn bộ lưới đa giác thô.
-     - **Phím `2` (`MODE_BACKFACE_CULL`, dòng `24–32`):** Bật `GL_CULL_FACE` (`GL_BACK`, `GL_CCW`) để loại các mặt quay lưng về camera, **cố ý tắt `GL_DEPTH_TEST`** → chứng minh nhược điểm: Back-face Culling chỉ khử được mặt sau của từng khối đơn lẻ chứ không xử lý được thứ tự che khuất giữa nhiều vật thể trước/sau.
-     - **Phím `3` (`MODE_DEPTH_FLAT`, dòng `34–42`):** Bật **Z-Buffer** (`GL_DEPTH_TEST`, `GL_LEQUAL`) kết hợp **Tô bóng phẳng Flat Shading** (`glShadeModel(GL_FLAT)`) → khử mặt khuất chính xác theo pixel, mỗi đa giác được tô một màu đồng nhất nên thấy rõ các cạnh gãy/facet.
-     - **Phím `4` (`MODE_GOURAUD_FULL`, dòng `44–56`):** Kết hợp **Z-Buffer** + **Back-face Culling** + **Tô bóng mượt Gouraud Shading** (`glShadeModel(GL_SMOOTH)`) + **Chiếu sáng đầy đủ** → tính màu tại từng đỉnh và nội suy tuyến tính mượt mà bên trong đa giác.
-2. **Mô hình chiếu sáng Phong, Spotlight & Chia lưới mặt đường**
-   - **Thiết lập nguồn sáng (`setupLighting`):** `algo_shading_culling.cpp` (dòng `62–115`), bật/tắt Ngày/Đêm bằng phím **`N`** (`main.cpp`, dòng `668–672`):
-     - **Ban ngày:** Nguồn sáng định hướng vô cực `GL_LIGHT0` (`W = 0.0f` tại `{25.0f, 50.0f, 35.0f, 0.0f}`), tắt `GL_LIGHT1`.
-     - **Ban đêm:** `GL_LIGHT0` ánh trăng mờ + **Đèn pha Spotlight** `GL_LIGHT1` gắn ở đầu xe (`spotPos = {carX, 0.65f, carZ - 1.9f, 1.0f}` với `W = 1.0f`), hướng chiếu `{0.0f, -0.12f, -1.0f}`, góc mở `GL_SPOT_CUTOFF = 42.0f`, độ tập trung `GL_SPOT_EXPONENT = 12.0f`, và suy giảm khoảng cách bậc 2 (`1.0f`, `0.015f`, `0.0006f`).
-   - **Vật liệu phản xạ & phát xạ (`applyMaterial`, `applyEmissiveMaterial`):** `algo_shading_culling.cpp` (dòng `147–170`), thiết lập thành phần `GL_AMBIENT_AND_DIFFUSE`, `GL_SPECULAR`, `GL_SHININESS` và `GL_EMISSION` (cho đèn hậu, đèn pha, biển Taxi, đèn đường ban đêm).
-   - **Kỹ thuật chia lưới mặt đường (`Subdivided Road Grid`):** `algo_3d_geometry.cpp` (dòng `978–998`), chia mặt nhựa đường thành lưới nhỏ (`nx = 12` cột ngang, bước dọc `dz = 1.8f`) bằng `GL_QUADS`.
-3. **Sương mù chiều sâu tuyến tính (`setupFog`)**
-   - **Vị trí:** `algo_shading_culling.cpp` (dòng `127–142`).
-   - **Nguyên lý cốt lõi:** Dùng `GL_FOG_MODE = GL_LINEAR` với `GL_FOG_START = 35.0f`, `GL_FOG_END = 160.0f`. Công thức hòa trộn $C = f \cdot C_{\text{object}} + (1 - f) \cdot C_{\text{fog}}$, trong đó $f = \frac{z_{\text{end}} - z}{z_{\text{end}} - z_{\text{start}}}$. Màu sương mù đồng bộ với `glClearColor` (xanh da trời ban ngày / xanh đen ban đêm) để làm mờ chân trời và che vết cắt đột ngột tại `zFar`.
+     - **Phím `1` (`MODE_WIREFRAME`):** CPU đưa 4 cạnh bao của mỗi tứ giác (`renderQuadCPU`) / 3 cạnh tam giác vào `gLineBatch` (`GL_LINES`), không cần `glPolygonMode(GL_LINE)`.
+     - **Phím `2` (`MODE_BACKFACE_CULL`):** Chỉ bật `isFrontFacingCPU` trên CPU, **cố ý tắt `GL_DEPTH_TEST`** → chứng minh Back-face Culling không đủ khử khuất khi nhiều vật chồng lấp.
+     - **Phím `3` (`MODE_DEPTH_FLAT`):** Bật Z-Buffer (`GL_DEPTH_TEST`) + **Flat Shading trên CPU**: tính pháp tuyến mặt `calcNormal(w0, w1, w2)`, gọi `computePhongLightingCPU` và `applyLinearFogCPU` **1 lần tại tâm tam giác** rồi gán cùng màu cho cả 3 đỉnh.
+     - **Phím `4` (`MODE_GOURAUD_FULL`):** Bật Z-Buffer + `isFrontFacingCPU` + **Gouraud Shading trên CPU**: biến đổi pháp tuyến từng đỉnh `normalize(M.transformDirection(n))`, gọi `computePhongLightingCPU` và `applyLinearFogCPU` **tại từng đỉnh** để nội suy màu mượt bên trong tam giác.
+2. **Mô hình chiếu sáng Phong & Đèn pha Spotlight trên CPU (`computePhongLightingCPU`)**
+   - **Vị trí:** `setupLighting` (`algo_shading_culling.cpp`, dòng `117`), `applyMaterial` (dòng `171`), `applyEmissiveMaterial` (dòng `183`), `computePhongLightingCPU` (dòng `207`), phím **`N`** (`main.cpp`, dòng `670`).
+   - **Công thức tự tính:**
+     - Ánh sáng môi trường toàn cục (`0.20 * mat.rgb`) + phát xạ (`mat.emit`) + nguồn sáng định hướng (Mặt trời/Trăng).
+     - Khuếch tán Lambert: $\max(\vec{N} \cdot \vec{L}, 0)$.
+     - Phản xạ gương Phong: $\vec{R} = \text{normalize}(2(\vec{N} \cdot \vec{L})\vec{N} - \vec{L})$, độ bóng $\max(\vec{R} \cdot \vec{V}, 0)^{\text{shininess}}$.
+     - Ban đêm bật **Spotlight** hình nón: kiểm tra $\cos\theta = (-\vec{L}_s) \cdot \vec{d}_{\text{spot}} \ge \cos(42^\circ)$, hệ số tập trung $\cos^{12}\theta$ và suy giảm khoảng cách $\frac{1}{1 + 0.015d + 0.0006d^2}$.
+   - **Kỹ thuật chia lưới mặt đường (`Subdivided Road Grid`):** `drawRoadAndEnvironment` (`algo_3d_geometry.cpp`, dòng `982`, lưới tại dòng `1012`), chia mặt nhựa đường thành các ô `nx = 12, dz = 1.8f` bằng `renderQuadCPU` để Gouraud CPU tạo vệt sáng Spotlight mịn trên mặt đường.
+3. **Sương mù chiều sâu tuyến tính trên CPU (`applyLinearFogCPU`)**
+   - **Vị trí:** `setupFog` (`algo_shading_culling.cpp`, dòng `157`), `applyLinearFogCPU` (dòng `276`).
+   - **Công thức:** $f = \text{clamp}\left(\frac{z_{\text{end}} - z_{\text{eye}}}{z_{\text{end}} - z_{\text{start}}}, 0, 1\right)$ với `z_start = 35.0f`, `z_end = 160.0f`, hòa trộn $C = f \cdot C_{\text{obj}} + (1 - f) \cdot C_{\text{fog}}$.
 
 #### 3.2. Câu hỏi cô có thể hỏi (Người 3)
-- **Hỏi:** *Tại sao mặt đường không vẽ bằng 1 hình chữ nhật lớn mà phải chia thành nhiều ô lưới nhỏ (`nx = 12, dz = 1.8f`)?*  
-  **Đáp:** OpenGL cố định tính chiếu sáng Gouraud tại các **đỉnh**. Nếu mặt đường chỉ có 4 đỉnh ở rất xa đầu xe thì đèn pha Spotlight ban đêm sẽ không tạo được vệt sáng loang tròn trên mặt đường. Chia lưới nhỏ giúp có nhiều đỉnh nằm trong vùng nón sáng để Gouraud nội suy vệt sáng mịn. *(Có thể demo ngay bằng cách bấm `N` rồi chuyển `1` → `3` → `4`.)*
-- **Hỏi:** *Khác biệt giữa chế độ phím `2` và phím `3`/`4` là gì?*  
-  **Đáp:** Phím `2` chỉ bật Back-face Culling (`GL_CULL_FACE`) và tắt `GL_DEPTH_TEST`, nên vật ở xa vẽ sau vẫn có thể đè lên vật ở gần. Phím `3` và `4` bật `GL_DEPTH_TEST` (Z-Buffer) mới khử mặt khuất chính xác cho toàn cảnh 3D.
+- **Hỏi:** *OpenGL còn làm gì sau khi bạn chuyển hết thuật toán sang CPU?*  
+  **Đáp:** OpenGL chỉ đóng vai trò **Rasterizer**: nhận mảng đỉnh 4D Clip Space kèm màu RGBA đã tính sẵn từ `flushRenderBatch()` (`glVertex4f`/`glColor4f`), thực hiện phép cắt frustum/chia phối cảnh, tô pixel tam giác có nội suy màu Gouraud, so sánh Z-Buffer (`GL_DEPTH_TEST`) và hòa trộn alpha (`GL_BLEND`).
+- **Hỏi:** *Tại sao mặt đường phải chia lưới `nx = 12, dz = 1.8f`?*  
+  **Đáp:** Vì Gouraud CPU tính chiếu sáng Spotlight tại **các đỉnh** rồi mới nội suy. Nếu mặt đường chỉ là 1 tứ giác lớn với 4 đỉnh ở rất xa đầu xe thì đèn pha sẽ không tạo được vệt sáng loang tròn trên mặt đường. *(Demo ngay bằng phím `N` rồi đổi `1` → `3` → `4`.)*
+- **Hỏi:** *Flat Shading và Gouraud Shading khác nhau chỗ nào trong code?*  
+  **Đáp:** Trong `renderTriangleCPU` (`algo_shading_culling.cpp`, dòng `287`): chế độ Flat gọi `computePhongLightingCPU` **1 lần** ở tâm tam giác bằng pháp tuyến mặt `calcNormal(w0, w1, w2)`; chế độ Gouraud gọi `computePhongLightingCPU` **3 lần** cho 3 đỉnh với pháp tuyến từng đỉnh riêng biệt.
 
 ---
 
@@ -122,10 +129,11 @@ Tài liệu này phân chia các thuật toán đồ họa máy tính tiêu bi�
    make clean && make && ./game
    ```
 2. **Người 2 trình bày trước (khoảng 2 phút):**
-   - Giới thiệu cấu trúc xe & cảnh quan 3D, cách tính pháp tuyến CCW (`calcNormal`), phép biến đổi phân cấp bánh xe/thân xe.
-   - Bấm **`A/D`** (nghiêng xe), **`W/S`** (tốc độ quay bánh), **`C`** (đổi 3 góc nhìn Camera), cho va chạm xe để minh họa hộp bao **AABB** rồi bấm **`Space`** chơi lại.
+   - Giới thiệu cấu trúc xe/cảnh 3D, `Matrix4x4` và CPU Matrix Stack (`pushModelMatrix`/`popModelMatrix`/`multModelMatrix`).
+   - Bấm **`A/D`** (nghiêng xe), **`W/S`** (tốc độ quay bánh), **`C`** (đổi 3 góc nhìn Camera), va chạm xe để minh họa hộp bao **AABB** rồi bấm **`Space`** chơi lại.
 3. **Người 3 trình bày tiếp (khoảng 2 phút):**
-   - Bấm lần lượt **`1` → `2` → `3` → `4`** để cô thấy rõ sự thay đổi từ Wireframe → Back-face Culling (lỗi đè hình khi thiếu Z-Buffer) → Z-Buffer + Flat → Gouraud + Phong.
-   - Bấm **`N`** chuyển sang Ban đêm, chỉ vào vệt sáng đèn pha Spotlight trên mặt đường chia lưới và hiệu ứng sương mù tuyến tính phía xa.
+   - Chỉ ra trong `applyRenderMode` đã tắt hết `GL_LIGHTING`/`GL_CULL_FACE`/`GL_FOG`.
+   - Bấm lần lượt **`1` → `2` → `3` → `4`** để đối chiếu Wireframe (CPU lines) → Back-face Culling (`isFrontFacingCPU`, lỗi đè hình do thiếu Z-Buffer) → Z-Buffer + Flat CPU → Z-Buffer + Gouraud + Phong CPU.
+   - Bấm **`N`** chuyển sang Ban đêm để demo Spotlight CPU trên mặt đường chia lưới và `applyLinearFogCPU`.
 4. **Người 1 chốt phần 2D (khoảng 1.5–2 phút):**
-   - Chỉ vào góc trên bên phải (bấm **`M`** bật/tắt Minimap) và giải thích luồng phối hợp `matOrtho2D` + `drawLineBresenham` + `cohenSutherlandClip` + `drawCircleMidpoint` để đồng bộ vị trí xe 3D lên radar 2D.
+   - Bấm **`M`** bật/tắt Minimap 2D, giải thích luồng phối hợp `matOrtho2D` + `drawLineBresenham` + `cohenSutherlandClip` + `drawCircleMidpoint`.

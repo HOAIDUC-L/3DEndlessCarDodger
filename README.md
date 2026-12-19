@@ -34,9 +34,9 @@ Toàn bộ các thuật toán cốt lõi đều được bảo toàn 100% và c�
    - Sử dụng mã vùng 4-bit (`TOP`, `BOTTOM`, `RIGHT`, `LEFT`) để cắt các vạch kẻ đường, đảm bảo không bị tràn ra ngoài khung radar.
 
 ### B. Nhóm Thuật Toán Mô Hình Hóa 3D & Biến Đổi Hình Học (Module 2 - `algo_3d_geometry`)
-1. **Ma trận Biến đổi 4×4 tự cài đặt (`Matrix4x4`, column-major)**:
-   - Tự xây dựng cấu trúc `Matrix4x4`, phép nhân ma trận `operator*`, `transformPoint` và các hàm tạo ma trận Affine (`matTranslate`, `matScale`, `matRotateX/Y/Z`), ma trận Camera (`matLookAt`) và phép chiếu (`matPerspective`, `matOrtho2D`), nạp vào OpenGL qua `loadMatrixGL` (`glLoadMatrixf`) và `multMatrixGL` (`glMultMatrixf`).
-   - Thay thế toàn bộ `glTranslatef`, `glRotatef`, `glScalef`, `gluLookAt`, `gluPerspective`, `gluOrtho2D` trong dự án.
+1. **Ma trận Biến đổi 4×4 & CPU Matrix Stack (`Matrix4x4`, column-major)**:
+   - Tự xây dựng cấu trúc `Vector4`, `Matrix4x4`, phép nhân ma trận `operator*`, `transformPoint`, `transformVec4`, `transformDirection` và các hàm tạo ma trận Affine (`matTranslate`, `matScale`, `matRotateX/Y/Z`), ma trận Camera (`matLookAt`) và phép chiếu (`matPerspective`, `matOrtho2D`).
+   - Tự quản lý ngăn xếp ma trận trên CPU (`pushModelMatrix`, `popModelMatrix`, `loadModelMatrix`, `multModelMatrix`, `setViewMatrix`, `setProjectionMatrix`) để biến đổi đỉnh từ Model → View → Projection → Clip Space hoàn toàn bằng C++ (chỉ giữ `glLoadMatrixf` cho HUD 2D `matOrtho2D`).
 2. **Tính Vector Pháp Tuyến (Normal Vectors Calculation)**:
    - Tự động tính pháp tuyến mặt tam giác bằng tích có hướng: $\vec{N} = \text{Normalize}((\vec{V}_1 - \vec{V}_0) \times (\vec{V}_2 - \vec{V}_0))$.
    - Đảm bảo quy ước đỉnh ngược chiều kim đồng hồ (**CCW**) nhìn từ bên ngoài.
@@ -57,13 +57,14 @@ Toàn bộ các thuật toán cốt lõi đều được bảo toàn 100% và c�
 6. **Đổ bóng gầm xe (Planar Shadows)**:
    - Đa giác đen bán trong suốt nằm sát mặt đường ($Y = 0.015\text{m}$) dưới gầm tất cả các xe, tạo cảm giác xe bám chặt mặt đường.
 
-### C. Nhóm Thuật Toán Khử Mặt Khuất, Tô Bóng & Chiếu Sáng (Module 3 - `algo_shading_culling`)
-- **Phím `1` (Toggle)**: Chế độ Khung dây (**Wireframe** - `GL_LINE`), tắt khử khuất và chiếu sáng để xem lưới đa giác nguyên thủy.
-- **Phím `2` (Toggle)**: Thuật toán khử mặt sau **Back-face Culling** (`GL_CULL_FACE`, `GL_BACK`, `GL_CCW`), tắt Z-buffer để chứng minh vì sao culling chưa đủ khử khuất hoàn toàn.
-- **Phím `3` (Toggle)**: Khử mặt khuất bằng **Depth-Buffer (Z-Buffer)** kết hợp **Tô bóng phẳng (Flat Shading)** làm rõ các góc cạnh của hình khối.
-- **Phím `4` (Toggle)**: Z-Buffer + **Tô bóng mượt Gouraud Shading** (`GL_SMOOTH`) + Mô hình chiếu sáng Phong đầy đủ.
-- **Phím `N`**: Chu kỳ Ngày / Đêm. Ban đêm bật đèn pha nón **Spotlight** (`GL_LIGHT1`) có góc mở `GL_SPOT_CUTOFF = 42.0f`, hướng chiếu `GL_SPOT_DIRECTION = (0, -0.12, -1)` và suy giảm khoảng cách Attenuation.
-- **Sương mù chiều sâu `GL_FOG`**: Hòa quyện chân trời mượt mà bằng phương trình `GL_LINEAR`.
+### C. Nhóm Thuật Toán Khử Mặt Khuất, Tô Bóng & Chiếu Sáng Trên CPU (Module 3 - `algo_shading_culling`)
+- Toàn bộ thuật toán dưới đây đã **tắt `GL_LIGHTING`, `GL_CULL_FACE`, `GL_FOG`, `glShadeModel` của OpenGL** và tự tính bằng C++ trên CPU trước khi xuất tam giác/đoạn thẳng qua `flushRenderBatch()` (`glVertex4f`/`glColor4f`):
+- **Phím `1` (Toggle)**: Chế độ Khung dây (**Wireframe** trên CPU - `gLineBatch`), tắt khử khuất và chiếu sáng để xem lưới đa giác nguyên thủy.
+- **Phím `2` (Toggle)**: Thuật toán khử mặt sau **Back-face Culling trên CPU** (`isFrontFacingCPU` bằng tích có hướng & tích vô hướng), tắt Z-buffer để chứng minh vì sao culling chưa đủ khử khuất hoàn toàn.
+- **Phím `3` (Toggle)**: Khử mặt khuất bằng **Depth-Buffer (Z-Buffer)** kết hợp **Tô bóng phẳng Flat Shading trên CPU** (tính `computePhongLightingCPU` 1 lần tại tâm tam giác) làm rõ các góc cạnh của hình khối.
+- **Phím `4` (Toggle)**: Z-Buffer + `isFrontFacingCPU` + **Tô bóng mượt Gouraud Shading trên CPU** (tính Phong tại từng đỉnh để nội suy màu mượt).
+- **Phím `N`**: Chu kỳ Ngày / Đêm. Ban đêm bật đèn pha nón **Spotlight trên CPU** có góc mở `42.0°`, hướng chiếu `(0, -0.12, -1)`, `exponent = 12.0` và suy giảm khoảng cách bậc 2.
+- **Sương mù chiều sâu tuyến tính trên CPU (`applyLinearFogCPU`)**: Hòa quyện chân trời mượt mà từ `35.0m` đến `160.0m`.
 
 ### D. Nhóm Vòng Lặp Game, Camera & Va Chạm AABB (Module 4 - `main`)
 - **Phát hiện va chạm AABB (Axis-Aligned Bounding Box)**: Kiểm tra hộp bao 3 chiều riêng biệt cho từng loại xe (Xe tải dài $8.2\text{m}$, xe buýt dài $6.8\text{m}$, xe con dài $4.0\text{m}$).

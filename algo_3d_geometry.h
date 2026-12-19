@@ -32,6 +32,12 @@ struct Vector3 {
     Vector3 operator*(float s) const { return Vector3(x * s, y * s, z * s); }
 };
 
+struct Vector4 {
+    float x, y, z, w;
+    Vector4() : x(0), y(0), z(0), w(1) {}
+    Vector4(float _x, float _y, float _z, float _w) : x(_x), y(_y), z(_z), w(_w) {}
+};
+
 float dotProduct(const Vector3& a, const Vector3& b);
 Vector3 crossProduct(const Vector3& a, const Vector3& b);
 Vector3 normalize(const Vector3& v);
@@ -50,6 +56,8 @@ struct Matrix4x4 {
     static Matrix4x4 identity();
     Matrix4x4 operator*(const Matrix4x4& rhs) const;
     Vector3 transformPoint(const Vector3& p) const;
+    Vector4 transformVec4(const Vector3& p) const;
+    Vector3 transformDirection(const Vector3& d) const;
 };
 
 // Các ma trận biến đổi Affine 3D cơ sở
@@ -64,7 +72,21 @@ Matrix4x4 matLookAt(const Vector3& eye, const Vector3& center, const Vector3& up
 Matrix4x4 matPerspective(float fovyDeg, float aspect, float zNear, float zFar);
 Matrix4x4 matOrtho2D(float left, float right, float bottom, float top);
 
-// Nạp và nhân ma trận tự cài đặt vào OpenGL Matrix Stack (glLoadMatrixf / glMultMatrixf)
+// Ngăn xếp ma trận Model / View / Projection tự quản lý trên CPU
+void pushModelMatrix();
+void popModelMatrix();
+void loadModelMatrix(const Matrix4x4& mat);
+void multModelMatrix(const Matrix4x4& mat);
+const Matrix4x4& getModelMatrix();
+
+void setViewMatrix(const Matrix4x4& view, const Vector3& cameraPos);
+const Matrix4x4& getViewMatrix();
+const Vector3& getCameraPos();
+
+void setProjectionMatrix(const Matrix4x4& proj);
+const Matrix4x4& getProjectionMatrix();
+
+// Nạp và nhân ma trận tự cài đặt vào OpenGL (chỉ dùng cho chiếu 2D HUD)
 void loadMatrixGL(const Matrix4x4& mat);
 void multMatrixGL(const Matrix4x4& mat);
 
